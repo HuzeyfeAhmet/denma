@@ -1,0 +1,129 @@
+# Architecture Decision Records (ADR)
+
+Bu dosya, projenin Faz 1'de sabitlenen teknik kararlarını ADR formatında (Context / Decision / Consequences) belgeler. Belirsiz kalan konular **AÇIK KARAR** olarak işaretlenmiştir; bu konularda ilerleyen fazlarda sessizce varsayım üretilmez, ya kullanıcıya sorulur ya da bu dosyaya yeni bir not düşülür.
+
+Yeni bir mimari karar gerektiğinde buraya yeni bir ADR eklenir, numaralandırma artarak devam eder. Var olan ADR'ler geriye dönük değiştirilmez; bir karar değişirse eski ADR "Superseded by ADR-XXX" notuyla işaretlenir ve yeni bir ADR eklenir.
+
+---
+
+## ADR-001: Backend Dili ve Framework
+
+**Context:** Platformun API katmanı yüksek eşzamanlılık (çağrı merkezi + CRM + sipariş trafiği) altında çalışacak, hızlı geliştirme ve güçlü tip desteği gerektiriyor.
+
+**Decision:** Python 3.12+ ve FastAPI kullanılacak.
+
+**Consequences:** Async-first bir mimari zorunlu hale gelir (bkz. ADR-005). Ekosistemdeki olgun kütüphaneler (Pydantic, SQLAlchemy) doğrudan kullanılabilir. Python'un GIL'i CPU-bound işler için async ile aşılamaz; bu tür işler ileride ayrı worker süreçlerine taşınabilir (bu fazda kapsam dışı).
+
+---
+
+## ADR-002: ORM ve Migration Aracı
+
+**Context:** Veritabanı şeması 30 faz boyunca kademeli olarak evrilecek; her değişikliğin izlenebilir ve geri alınabilir olması gerekiyor.
+
+**Decision:** SQLAlchemy 2.x (async ORM API) + Alembic migrations kullanılacak.
+
+**Consequences:** Her şema değişikliği bir Alembic migration dosyası olarak commit edilir. Migration'sız şema değişikliği yasaktır (bkz. `CLAUDE.md` 4.7). Her migration'ın `downgrade()` fonksiyonu test edilmeden faz tamamlanmış sayılmaz.
+
+---
+
+## ADR-003: Veritabanı
+
+**Context:** İlişkisel veri modeli (Company, User, Order, Subscription, Inventory, Delivery, Finance) ağır JOIN ve transaction bütünlüğü gerektiriyor; JSONB ile esnek alanlara da ihtiyaç var (örn. Company.settings).
+
+**Decision:** PostgreSQL 16+ kullanılacak.
+
+**Consequences:** JSONB alanları (örn. `Company.settings`) şema-esnek konfigürasyon için kullanılabilir, ancak sorgulanabilirlik için gerektiğinde GIN index eklenir. PostgreSQL Row Level Security (RLS) özelliği tenant izolasyonu için değerlendirilebilir — bkz. ADR-008 (AÇIK KARAR).
+
+---
+
+## ADR-004: Cache ve Queue
+
+**Context:** Oturum/token blacklist, oran sınırlama (rate limiting), arka plan işleri (rapor üretimi, bildirim) ve ileride AI telefon pipeline'ının asenkron adımları için hızlı bir ara katman gerekiyor.
+
+**Decision:** Redis kullanılacak (cache + queue/broker olarak).
+
+**Consequences:** Redis bağlantı konfigürasyonu Faz 4'te temel altyapıya eklenir. Queue için somut kütüphane seçimi (örn. Celery, arq, RQ) ilgili fazda (arka plan işleri gerektiren ilk faz) netleştirilecektir — bu fazda kapsam dışı.
+
+---
+
+## ADR-005: Async I/O Stratejisi
+
+**Context:** Telefon asistanı, veritabanı ve dış servis (STT/TTS/LLM) çağrıları eşzamanlı ve I/O-yoğun olacak.
+
+**Decision:** Tüm I/O işlemleri async yazılır: veritabanı için `asyncpg` (SQLAlchemy async engine üzerinden), dış HTTP çağrıları için `httpx` async client.
+
+**Consequences:** Senkron/bloklayan kütüphaneler (örn. `requests`, senkron `psycopg2`) kod tabanına girmez. Yanlışlıkla senkron bir çağrının event loop'u bloklamasını önlemek code review'da kontrol edilecek bir standarttır (bkz. `docs/coding-standards.md`).
+
+---
+
+## ADR-006: Frontend Framework (Yönetim Paneli)
+
+**Context:** Yönetim paneli hem masaüstü (admin/operatör) hem mobil (teslimatçı) kullanımını desteklemeli; SEO önemli değil ama sayfa geçiş hızı ve tip güvenliği önemli.
+
+**Decision:** React + TypeScript. Next.js kullanımı öneriliyor.
+
+**Consequences / AÇIK KARAR:** Next.js vs. saf React + Vite kararı kesinleştirilmemiştir — **Faz 2'de netleştirilecek**. Bu karar routing, SSR/SSG ihtiyacı ve build tooling'i doğrudan etkileyeceğinden Faz 2'nin girdisidir.
+
+---
+
+## ADR-007: Frontend Stil ve Mobil Uyumluluk
+
+**Context:** Teslimatçı ekranı sahada, çoğunlukla mobil cihazdan kullanılacak.
+
+**Decision:** Tailwind CSS kullanılacak. Mobil uyumluluk (responsive tasarım) tüm ekranlarda, özellikle teslimatçı arayüzünde zorunludur.
+
+**Consequences:** Tasarım sistemi Tailwind config üzerinden merkezi tutulur. Teslimatçı ekranları mobile-first yaklaşımla tasarlanır.
+
+---
+
+## ADR-008: Multi-Tenancy Stratejisi
+
+**Context:** Platform birden fazla bayi firmasını (tenant) tek altyapıda barındıracak. Veri sızıntısı (bir firmanın verisinin başka bir firmaya görünmesi) kabul edilemez bir risktir.
+
+**Decision:** Tek veritabanı, `company_id` bazlı satır seviyesi izolasyon (row-level isolation). `Company` tablosu hariç tüm tablolar `company_id` foreign key taşıyacak. Bu kural `CLAUDE.md` 4.6'da "kırmızı çizgi" olarak tanımlıdır.
+
+**Consequences / AÇIK KARAR:** İzolasyonun uygulama katmanında mı (ORM query filtreleri + dependency injection) yoksa PostgreSQL Row Level Security (RLS) ile veritabanı katmanında mı (ya da her ikisiyle savunma-derinliği olarak) sağlanacağı **AÇIK KARAR** olarak işaretlenmiştir; Faz 8 (Tenant İzolasyon Katmanı) bu kararı netleştirecektir.
+
+---
+
+## ADR-009: Authentication
+
+**Context:** Dört farklı kullanıcı tipi (Super Admin, Firma Admini, Operatör, Teslimatçı) farklı yetki seviyelerinde, hem web hem mobil tarayıcıdan sisteme girecek.
+
+**Decision:** JWT tabanlı authentication, access token + refresh token akışı. Şifreler bcrypt veya argon2 ile hashlenecek.
+
+**Consequences / AÇIK KARAR:** Access/refresh token'ların tam ömür (expiry) süreleri ve refresh token rotasyon/iptal (revocation) stratejisi **AÇIK KARAR** olarak işaretlenmiştir; Faz 7'de (Authentication & Authorization) netleştirilecektir.
+
+---
+
+## ADR-010: AI Telefon Altyapısı
+
+**Context:** AI telefon asistanı sistemin giriş noktası; Türkçe doğal konuşma, düşük gecikme ve öngörülebilir davranış gerektiriyor. İmplementasyon Faz 23+'ta başlayacak olsa da, bu fazda alınan mimari karar sonraki fazları kısıtlamamalı.
+
+**Decision:**
+- SIP altyapısı: Asterisk + PJSIP, Vodafone SIP trunk üzerinden.
+- Konuşma motoru: deterministic state machine ana akış, LLM sadece fallback (state machine'in karşılayamadığı durumlarda devreye girer).
+
+**Consequences / AÇIK KARAR:**
+- STT/TTS sağlayıcısı **AÇIK KARAR** — Faz 23 öncesi bir teknik spike (bkz. Faz 0.5, `docs/phase-plan.md`) ile bulut sağlayıcı vs. self-hosted seçenekleri karşılaştırılıp netleştirilecek.
+- LLM sağlayıcısı ve maliyet modeli **AÇIK KARAR** — aynı spike kapsamında netleştirilecek.
+
+---
+
+## ADR-011: Observability (Gözlemlenebilirlik)
+
+**Context:** Production'da hata ayıklama ve tenant bazlı sorun izleme için loglamanın sona bırakılmaması gerekiyor.
+
+**Decision:** Yapılandırılmış (structured/JSON) loglama Faz 4'te (Backend Temeli) kurulur, sona bırakılmaz.
+
+**Consequences / AÇIK KARAR:** Metrik/monitoring altyapısının somut aracı (örn. Prometheus + Grafana, veya bir SaaS APM) **AÇIK KARAR** — Faz 4'te sadece bir placeholder/arayüz noktası bırakılır, tam kurulum Faz 29'da (Production Hazırlığı) yapılır.
+
+---
+
+## ADR-012: Secrets Yönetimi
+
+**Context:** Ortam değişkenleri (veritabanı şifreleri, JWT secret, SIP trunk kimlik bilgileri, LLM API anahtarları) hiçbir zaman kaynak koduna karışmamalı.
+
+**Decision:** `.env` dosyaları asla commit edilmez (`.gitignore` ile engellenir). `.env.example` her zaman güncel tutulur ve gerçek değer içermez.
+
+**Consequences / AÇIK KARAR:** Production ortamda secrets için bir vault/secret manager (örn. HashiCorp Vault, AWS Secrets Manager, Doppler) kullanımı **AÇIK KARAR** — Faz 29'da (Production Hazırlığı) netleştirilecek.

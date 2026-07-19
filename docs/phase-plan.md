@@ -1,0 +1,630 @@
+# Faz Planı — AI Destekli Su ve Tüp Bayii Yönetim Platformu
+
+Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini içerir. Her faz tamamlandığında **Durum** alanı güncellenir. Bir fazın kabul kriterleri karşılanmadan bir sonraki faza geçilmez (bkz. `CLAUDE.md` 4.3).
+
+---
+
+## FAZ 0.5 — Teknik Kararlar Spike (opsiyonel, resmi faz sayılmaz)
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- STT/TTS sağlayıcısı için kısa bir karşılaştırma notu (bulut sağlayıcılar vs. self-hosted; gecikme, Türkçe kalitesi, maliyet)
+- SIP trunk sağlayıcısı seçimi için kısa bir karşılaştırma notu
+- Bulgular `docs/architecture-decisions.md` (ADR-010) içine not olarak eklenir
+
+**Kapsam Dışı:**
+- Gerçek entegrasyon veya kod
+
+**Kabul Kriterleri:**
+- [ ] Karşılaştırma notu ADR-010'a eklendi
+- [ ] Faz 23 başlamadan önce tamamlandı
+
+**Bağımlılıklar:** Yok (Faz 23 başlamadan önce herhangi bir zamanda yapılabilir)
+
+---
+
+## FAZ 1 — Proje Kontratı
+
+**Durum:** ✅ Tamamlandı
+
+**Kapsam:**
+- `CLAUDE.md`, ADR, faz planı, kod standartları, git iş akışı, güvenlik/uyumluluk dokümanları
+- `.gitignore`, `.editorconfig`, `README.md`
+- İlk git commit
+
+**Kapsam Dışı:**
+- Kod, Docker, veritabanı şeması, bağımlılık dosyaları
+
+**Kabul Kriterleri:**
+- [x] Tüm Faz 1 dokümanları oluşturuldu
+- [x] Tek, temiz bir ilk commit atıldı
+
+**Bağımlılıklar:** Yok
+
+---
+
+## FAZ 2 — Repo İskeleti ve Araç Zinciri
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- Monorepo/çoklu-repo kararı ve dizin yapısı (`backend/`, `frontend/`)
+- Next.js vs. React+Vite kesin kararı (ADR-006'nın kapatılması)
+- Backend bağımlılık yönetimi aracı seçimi (örn. Poetry/uv/pip-tools) ve `requirements.txt`/`pyproject.toml` iskeleti
+- Frontend `package.json` iskeleti
+- Lint/format araçları (ruff/black, ESLint/Prettier) konfigürasyonu
+
+**Kapsam Dışı:**
+- İş mantığı, veritabanı, Docker
+
+**Kabul Kriterleri:**
+- [ ] ADR-006 kapatıldı (Next.js kararı ADR'ye işlendi)
+- [ ] Backend ve frontend iskelet dizinleri oluşturuldu, boş projeler çalışır durumda (`--version` / `hello world` seviyesi)
+- [ ] Lint/format araçları çalışıyor
+- [ ] İlgili testler yazıldı ve geçiyor
+
+**Bağımlılıklar:** Faz 1
+
+---
+
+## FAZ 3 — Docker & Local Dev Ortamı
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- Backend, frontend, PostgreSQL, Redis için Dockerfile ve docker-compose
+- Local ortam değişkenleri için `.env.example`
+
+**Kapsam Dışı:**
+- Production deployment konfigürasyonu
+
+**Kabul Kriterleri:**
+- [ ] `docker compose up` ile tüm servisler ayağa kalkıyor
+- [ ] `.env.example` güncel ve gerçek secret içermiyor
+- [ ] İlgili testler yazıldı ve geçiyor
+
+**Bağımlılıklar:** Faz 2
+
+---
+
+## FAZ 4 — Backend Temeli
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- FastAPI iskeleti, config yönetimi (ortam değişkenlerinden), health-check endpoint
+- Yapılandırılmış (JSON) loglama kurulumu
+- Metrik/monitoring için placeholder (AÇIK KARAR notu ADR-011'e referans)
+
+**Kapsam Dışı:**
+- Veritabanı modelleri, auth
+
+**Kabul Kriterleri:**
+- [ ] `/health` endpoint çalışıyor
+- [ ] Yapılandırılmış (JSON) loglama kurulu ve çalışıyor
+- [ ] İlgili testler yazıldı ve geçiyor
+
+**Bağımlılıklar:** Faz 3
+
+---
+
+## FAZ 5 — Veritabanı Altyapısı
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- SQLAlchemy 2.x async engine kurulumu, Alembic konfigürasyonu
+- Base model sınıfı (ortak alanlar: `id`, `created_at`, `updated_at`)
+- İlk boş migration'ın çalıştığının doğrulanması
+
+**Kapsam Dışı:**
+- İş modelleri (Company, User, Order vb.)
+
+**Kabul Kriterleri:**
+- [ ] Alembic `upgrade`/`downgrade` çalışıyor
+- [ ] Base model sınıfı testlerle doğrulandı
+- [ ] İlgili testler yazıldı ve geçiyor
+- [ ] Migration downgrade test edildi
+
+**Bağımlılıklar:** Faz 4
+
+---
+
+## FAZ 6 — Ana Veri Modelleri
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- `Company` modeli — **baştan genişletilebilir bir `settings` (JSONB) alanı ile** (Faz 9 ve AI ayarları bu alanı kullanacak; ileride bu alan için migration'la geri dönülmeyecek, şema JSONB içinde evrilecek)
+- `User` modeli (rol alanı: Super Admin / Firma Admini / Operatör / Teslimatçı)
+- Diğer temel/ortak tablolar
+
+**Kapsam Dışı:**
+- CRM, sipariş, stok gibi domain-spesifik modeller
+
+**Kabul Kriterleri:**
+- [ ] `Company.settings` JSONB alanı migration'a işlendi
+- [ ] `User` modeli rol alanıyla birlikte oluşturuldu
+- [ ] İlgili testler yazıldı ve geçiyor
+- [ ] Migration geri alınabilir (downgrade test edildi)
+
+**Bağımlılıklar:** Faz 5
+
+---
+
+## FAZ 7 — Authentication & Authorization
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- JWT access + refresh token akışı, login/logout/refresh endpoint'leri
+- bcrypt/argon2 ile şifre hashleme
+- Rol bazlı yetkilendirme (RBAC) dependency'leri
+- ADR-009'daki AÇIK KARAR'ın (token expiry süreleri, revocation stratejisi) kapatılması
+
+**Kapsam Dışı:**
+- Tenant izolasyon detayları (Faz 8)
+
+**Kabul Kriterleri:**
+- [ ] Login/refresh/logout uçtan uca çalışıyor
+- [ ] ADR-009 kapatıldı
+- [ ] İlgili testler yazıldı ve geçiyor
+
+**Bağımlılıklar:** Faz 6
+
+---
+
+## FAZ 8 — Tenant İzolasyon Katmanı
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- `company_id` filtresini merkezi olarak dayatan bir mekanizma (dependency injection / query base sınıfı / RLS)
+- ADR-008'deki AÇIK KARAR'ın (uygulama katmanı vs. RLS) kapatılması
+- Tenant izolasyonunu ihlal eden sorguları yakalayan test paketi
+
+**Kapsam Dışı:**
+- Domain-spesifik endpoint'ler
+
+**Kabul Kriterleri:**
+- [ ] ADR-008 kapatıldı
+- [ ] Bir tenant'ın verisine başka tenant'ın erişemediği testlerle kanıtlandı (kırmızı çizgi testi — bkz. `CLAUDE.md` 4.6)
+- [ ] İlgili testler yazıldı ve geçiyor
+
+**Bağımlılıklar:** Faz 7
+
+---
+
+## FAZ 9 — Firma Yönetimi
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- `Company` CRUD endpoint'leri (Super Admin yetkisiyle)
+- `Company.settings` şemasının genel firma ayarları için genişletilmesi
+- **Alt görev:** `Company.settings` içinde AI konuşma ayarları için şema tanımlanır (henüz kullanılmaz, Faz 26'da devreye girer)
+
+**Kapsam Dışı:**
+- AI konuşma ayarlarının fiilen kullanılması (Faz 26)
+
+**Kabul Kriterleri:**
+- [ ] Company CRUD uçtan uca çalışıyor, `company_id` izolasyonuna tabi
+- [ ] `Company.settings` içinde AI ayarları alt-şeması tanımlandı (kullanılmıyor, sadece şema)
+- [ ] İlgili testler yazıldı ve geçiyor
+
+**Bağımlılıklar:** Faz 8
+
+---
+
+## FAZ 10 — Kullanıcı ve Rol Yönetimi
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- Kullanıcı CRUD (firma admini kendi firmasının kullanıcılarını yönetir)
+- Rol/izin matrisi netleştirmesi ve enforcement
+
+**Kapsam Dışı:**
+- CRM, sipariş modülleri
+
+**Kabul Kriterleri:**
+- [ ] Kullanıcı CRUD uçtan uca çalışıyor
+- [ ] Rol bazlı erişim testlerle doğrulandı
+- [ ] İlgili testler yazıldı ve geçiyor
+
+**Bağımlılıklar:** Faz 9
+
+---
+
+## FAZ 11 — Müşteri/Abone Temel Modeli
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- `Customer`/`Subscription` temel modelleri (isim, telefon, adres, abonelik tipi)
+- Temel CRUD endpoint'leri
+
+**Kapsam Dışı:**
+- CRM'in gelişmiş özellikleri (notlar, etiketleme, geçmiş)
+
+**Kabul Kriterleri:**
+- [ ] Müşteri/abone CRUD uçtan uca çalışıyor, `company_id` izolasyonuna tabi
+- [ ] PII alanları `docs/security-and-compliance.md`'deki listeye işlendi
+- [ ] İlgili testler yazıldı ve geçiyor
+
+**Bağımlılıklar:** Faz 10
+
+---
+
+## FAZ 12 — CRM Özellikleri
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- Müşteri notları, etiketleme, iletişim geçmişi
+- Arama/filtreleme endpoint'leri
+
+**Kapsam Dışı:**
+- Sipariş entegrasyonu (Faz 14+)
+
+**Kabul Kriterleri:**
+- [ ] Not/etiket/geçmiş özellikleri uçtan uca çalışıyor
+- [ ] İlgili testler yazıldı ve geçiyor
+
+**Bağımlılıklar:** Faz 11
+
+---
+
+## FAZ 13 — Ürün ve Stok Modelleri
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- `Product` modeli (su/tüp çeşitleri, fiyat)
+- `Inventory` temel modeli (depo/stok seviyesi)
+
+**Kapsam Dışı:**
+- Stok hareketleri/işlemleri (Faz 16)
+
+**Kabul Kriterleri:**
+- [ ] Ürün/stok CRUD uçtan uca çalışıyor
+- [ ] İlgili testler yazıldı ve geçiyor
+
+**Bağımlılıklar:** Faz 9
+
+---
+
+## FAZ 14 — Sipariş Core
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- `Order` modeli — **baştan bir `priority` (NORMAL/URGENT) alanı ile** (Faz 21 sadece davranış/UI ekleyecek, şema değişikliği yapmayacak)
+- Temel sipariş oluşturma/listeleme endpoint'leri
+
+**Kapsam Dışı:**
+- Durum makinesi/iş akışı (Faz 15), önceliklendirme UI/davranışı (Faz 21)
+
+**Kabul Kriterleri:**
+- [ ] `Order.priority` alanı migration'a işlendi
+- [ ] Sipariş oluşturma/listeleme uçtan uca çalışıyor, `company_id` izolasyonuna tabi
+- [ ] İlgili testler yazıldı ve geçiyor
+- [ ] Migration geri alınabilir (downgrade test edildi)
+
+**Bağımlılıklar:** Faz 11, Faz 13
+
+---
+
+## FAZ 15 — Sipariş İş Akışı
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- Sipariş durum makinesi (alındı → hazırlanıyor → yolda → teslim edildi / iptal)
+- Durum geçiş kuralları ve yetkilendirme (hangi rol hangi geçişi yapabilir)
+
+**Kapsam Dışı:**
+- Teslimatçı atama detayları (Faz 17)
+
+**Kabul Kriterleri:**
+- [ ] Durum geçişleri kurallara uygun şekilde uçtan uca çalışıyor
+- [ ] Geçersiz geçişler reddediliyor (testlerle kanıtlandı)
+- [ ] İlgili testler yazıldı ve geçiyor
+
+**Bağımlılıklar:** Faz 14
+
+---
+
+## FAZ 16 — Stok Takibi ve Hareketleri
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- Stok giriş/çıkış hareketleri, sipariş onaylandığında otomatik düşüm
+- Düşük stok uyarı eşiği
+
+**Kapsam Dışı:**
+- Teslimat sonrası stok senkronizasyonu detayları
+
+**Kabul Kriterleri:**
+- [ ] Stok hareketleri sipariş akışıyla uçtan uca entegre
+- [ ] İlgili testler yazıldı ve geçiyor
+
+**Bağımlılıklar:** Faz 13, Faz 15
+
+---
+
+## FAZ 17 — Teslimat Yönetimi
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- `Delivery` modeli, teslimatçıya atama, rota/sıralama
+- Teslimat durum güncelleme endpoint'leri
+
+**Kapsam Dışı:**
+- Teslimatçı mobil arayüz API detayları (Faz 18)
+
+**Kabul Kriterleri:**
+- [ ] Teslimat atama ve durum güncelleme uçtan uca çalışıyor
+- [ ] İlgili testler yazıldı ve geçiyor
+
+**Bağımlılıklar:** Faz 15
+
+---
+
+## FAZ 18 — Teslimatçı Mobil Arayüz Backend API
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- Teslimatçıya özel, mobil-optimize API uç noktaları (görev listesi, konum güncelleme, teslim onayı)
+
+**Kapsam Dışı:**
+- Frontend implementasyonu (Faz 22+)
+
+**Kabul Kriterleri:**
+- [ ] Teslimatçı API'leri rol bazlı yetkilendirmeyle uçtan uca çalışıyor
+- [ ] İlgili testler yazıldı ve geçiyor
+
+**Bağımlılıklar:** Faz 17
+
+---
+
+## FAZ 19 — Finans Modülü
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- Fatura/tahsilat modeli, cari hesap takibi
+- Ödeme durumu ile sipariş durumu ilişkisi
+
+**Kapsam Dışı:**
+- Üçüncü parti ödeme entegrasyonu (kapsam bu fazda yok, AÇIK KARAR olarak ilgili fazda ele alınabilir)
+
+**Kabul Kriterleri:**
+- [ ] Fatura/cari hesap CRUD uçtan uca çalışıyor
+- [ ] İlgili testler yazıldı ve geçiyor
+
+**Bağımlılıklar:** Faz 15
+
+---
+
+## FAZ 20 — Gün Sonu Raporları
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- Günlük satış, tahsilat, stok özet raporları
+- Rapor üretimi ve dışa aktarma (PDF/Excel — format kararı bu fazda netleştirilir)
+
+**Kapsam Dışı:**
+- İleri analitik/BI
+
+**Kabul Kriterleri:**
+- [ ] Gün sonu raporu uçtan uca üretiliyor
+- [ ] İlgili testler yazıldı ve geçiyor
+
+**Bağımlılıklar:** Faz 16, Faz 19
+
+---
+
+## FAZ 21 — Sipariş Önceliklendirme (Davranış/UI)
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- `Order.priority` alanının (Faz 14'te eklendi) fiilen kullanılması: sıralama, filtreleme, görsel vurgulama
+- **Bu fazda şema değişikliği yapılmaz**, sadece davranış/UI eklenir
+
+**Kapsam Dışı:**
+- Yeni alan/migration
+
+**Kabul Kriterleri:**
+- [ ] `URGENT` siparişler listelerde önceliklendiriliyor (testlerle kanıtlandı)
+- [ ] Şema değişikliği yapılmadığı doğrulandı
+- [ ] İlgili testler yazıldı ve geçiyor
+
+**Bağımlılıklar:** Faz 14
+
+---
+
+## FAZ 22 — Yönetim Paneli Frontend Temeli
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- Next.js (veya Faz 2'de kesinleşen framework) proje iskeleti, layout, auth entegrasyonu (login ekranı, token saklama)
+- Rol bazlı sayfa erişimi
+
+**Kapsam Dışı:**
+- Domain-spesifik ekranlar (CRM, sipariş vb. detay ekranları)
+
+**Kabul Kriterleri:**
+- [ ] Login akışı uçtan uca çalışıyor
+- [ ] Rol bazlı sayfa erişimi doğrulandı
+- [ ] İlgili testler yazıldı ve geçiyor
+
+**Bağımlılıklar:** Faz 7, Faz 2
+
+---
+
+## FAZ 23 — Asterisk/SIP Altyapı Kurulumu
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- Asterisk + PJSIP kurulumu, Vodafone SIP trunk bağlantısı
+- Gelen çağrı karşılama (temel IVR/karşılama anonsu)
+
+**Kapsam Dışı:**
+- Deterministic state machine (Faz 25), LLM fallback (Faz 26)
+
+**Kabul Kriterleri:**
+- [ ] SIP trunk üzerinden test araması karşılanıyor
+- [ ] Çağrı kaydı başlatılmadan önce KVKK kapsamında bilgilendirme anonsu oynatılır ve bu davranış test edilir
+- [ ] İlgili testler yazıldı ve geçiyor
+
+**Bağımlılıklar:** Faz 0.5 (spike tamamlanmış olmalı)
+
+---
+
+## FAZ 24 — Çağrı Yönetimi & Çağrı Kaydı
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- Çağrı kaydı (recording) altyapısı, kayıtların tenant'a göre izole saklanması
+- Çağrı meta verisinin (süre, numara, sonuç) CRM'e işlenmesi
+
+**Kapsam Dışı:**
+- Konuşma içeriğinin analiz edilmesi (Faz 25+)
+
+**Kabul Kriterleri:**
+- [ ] Çağrı kaydı başlatılmadan önce KVKK kapsamında bilgilendirme anonsu oynatılır ve bu davranış test edilir
+- [ ] Kayıtlar `company_id` bazlı izole saklanıyor
+- [ ] İlgili testler yazıldı ve geçiyor
+
+**Bağımlılıklar:** Faz 23
+
+---
+
+## FAZ 25 — Deterministic State Machine (Telefon Konuşma Akışı)
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- Sipariş alma, abonelik sorgulama gibi öngörülebilir senaryolar için durum makinesi
+- State machine'in karşılayamadığı durumları tespit edip fallback'e yönlendiren mekanizma
+
+**Kapsam Dışı:**
+- LLM fallback'in fiilen entegrasyonu (Faz 26)
+
+**Kabul Kriterleri:**
+- [ ] En az bir uçtan uca senaryo (örn. su siparişi alma) state machine ile tamamlanıyor
+- [ ] İlgili testler yazıldı ve geçiyor
+
+**Bağımlılıklar:** Faz 24, Faz 14
+
+---
+
+## FAZ 26 — LLM Fallback Entegrasyonu
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- State machine'in karşılayamadığı durumlarda LLM'e devretme mekanizması
+- `Company.settings` içindeki AI konuşma ayarları şemasının (Faz 9'da tanımlanmıştı) fiilen kullanılmaya başlanması
+- LLM sağlayıcısı seçimi (ADR-010 AÇIK KARAR'ının kapatılması, Faz 0.5 spike bulgularına dayanarak)
+
+**Kapsam Dışı:**
+- STT/TTS entegrasyonu (Faz 27)
+
+**Kabul Kriterleri:**
+- [ ] ADR-010'daki LLM sağlayıcısı AÇIK KARAR'ı kapatıldı
+- [ ] Fallback senaryosu uçtan uca çalışıyor
+- [ ] İlgili testler yazıldı ve geçiyor
+
+**Bağımlılıklar:** Faz 25, Faz 9
+
+---
+
+## FAZ 27 — STT/TTS Entegrasyonu
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- Konuşmadan metne (STT) ve metinden konuşmaya (TTS) entegrasyonu
+- ADR-010'daki STT/TTS AÇIK KARAR'ının kapatılması (Faz 0.5 spike bulgularına dayanarak)
+
+**Kapsam Dışı:**
+- Uçtan uca akış testleri (Faz 28)
+
+**Kabul Kriterleri:**
+- [ ] ADR-010'daki STT/TTS AÇIK KARAR'ı kapatıldı
+- [ ] Türkçe konuşma → metin → konuşma round-trip çalışıyor
+- [ ] İlgili testler yazıldı ve geçiyor
+
+**Bağımlılıklar:** Faz 26
+
+---
+
+## FAZ 28 — Uçtan Uca AI Telefon Akışı Testleri
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- Telefon → state machine → LLM fallback → STT/TTS → sipariş oluşturma zincirinin uçtan uca test edilmesi
+- Gerçekçi senaryo setinin (mutlu yol + hata durumları) test kapsamına alınması
+
+**Kapsam Dışı:**
+- Yeni özellik geliştirme
+
+**Kabul Kriterleri:**
+- [ ] En az 3 uçtan uca senaryo (mutlu yol + 2 hata durumu) otomatik test ile doğrulandı
+- [ ] İlgili testler yazıldı ve geçiyor
+
+**Bağımlılıklar:** Faz 27
+
+---
+
+## FAZ 29 — Production Hazırlığı
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- Kapsamlı güvenlik taraması (dependency audit, tenant izolasyon penetrasyon testi, secrets sızıntı kontrolü)
+- Yük testi (load testing) — özellikle sipariş ve telefon akışı için
+- Monitoring/backup kurulumu (ADR-011 metrik AÇIK KARAR'ının kapatılması, ADR-012 secret manager AÇIK KARAR'ının kapatılması)
+
+**Kapsam Dışı:**
+- **Yeni birim testi yazımı** — birim testleri her fazda zaten yazılmış olacağından bu faz yeni test yazma fazı değildir; bu faz güvenlik + yük testi + operasyonel altyapı fazıdır
+
+**Kabul Kriterleri:**
+- [ ] Güvenlik taraması tamamlandı, kritik bulgular kapatıldı
+- [ ] Yük testi sonuçları belgelenmiş bir eşik değeri karşılıyor
+- [ ] Monitoring ve backup çalışır durumda
+- [ ] ADR-011 ve ADR-012'deki ilgili AÇIK KARAR'lar kapatıldı
+
+**Bağımlılıklar:** Faz 1–28'in tamamı
+
+---
+
+## FAZ 30 — Go-Live & Dokümantasyon Kapanışı
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- Production ortamına ilk canlıya alma
+- Kurulum, operasyon ve runbook dokümantasyonunun tamamlanması (`README.md`'nin Faz 1'deki placeholder'ının doldurulması)
+
+**Kapsam Dışı:**
+- Yeni özellik geliştirme
+
+**Kabul Kriterleri:**
+- [ ] Production'a canlıya alma tamamlandı
+- [ ] `README.md` kurulum bölümü tamamlandı
+- [ ] Tüm faz durumları `docs/phase-plan.md` içinde "Tamamlandı" olarak işaretli
+
+**Bağımlılıklar:** Faz 29
