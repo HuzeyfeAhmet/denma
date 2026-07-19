@@ -1,0 +1,11 @@
+# Bu dosya sadece geliştirme ortamı içindir; prod ortamında kullanılmaz
+# (bkz. docs/docker-setup.md "Prod farkı notu"). docker compose bu dosyayı
+# docker-compose.yml ile otomatik birleştirir.
+services:
+  backend:
+    volumes:
+      - ./apps/backend/src:/app
+
+  web-panel:
+    volumes:
+      - ./apps/web-panel/src:/app

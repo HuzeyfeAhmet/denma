@@ -58,7 +58,6 @@ out/
 
 # --- Docker ---
 *.pid
-docker-compose.override.yml
 
 # --- Database ---
 *.sqlite3

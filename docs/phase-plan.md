@@ -82,19 +82,31 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 ## FAZ 3 — Docker & Local Dev Ortamı
 
-**Durum:** ⬜ Başlanmadı
+**Durum:** 🟨 Devam Ediyor (doğrulama bekliyor)
 
 **Kapsam:**
-- Backend, frontend, PostgreSQL, Redis için Dockerfile ve docker-compose
-- Local ortam değişkenleri için `.env.example`
+- `docker/backend/Dockerfile`, `docker/web-panel/Dockerfile` (geçici health-check/hello-world içerikli)
+- Kök `docker-compose.yml` (backend, web-panel, postgres, redis, nginx) ve `docker-compose.override.yml` (dev-only hot-reload mount'ları)
+- `docker/nginx/nginx.conf` (temel reverse proxy: `/api/*` → backend, `/*` → web-panel)
+- Kök `.env.example`
+- `docs/docker-setup.md`
 
 **Kapsam Dışı:**
-- Production deployment konfigürasyonu
+- Gerçek FastAPI/React uygulama kodu
+- PostgreSQL şeması/migration
+- Prod'a özel Docker ayarları (multi-stage optimize build, SSL, ölçekleme) — Faz 30'da ele alınacak
+- CI/CD entegrasyonu
 
 **Kabul Kriterleri:**
-- [ ] `docker compose up` ile tüm servisler ayağa kalkıyor
-- [ ] `.env.example` güncel ve gerçek secret içermiyor
-- [ ] İlgili testler yazıldı ve geçiyor
+- [x] `docker compose up --build` için gerekli tüm dosyalar oluşturuldu
+- [ ] **`docker compose up --build` fiilen çalıştırılıp doğrulandı** — bu geliştirme ortamında Docker kurulu olmadığı için yapılamadı; Docker kurulu bir makinede doğrulanmayı bekliyor
+- [x] `postgres`/`redis` healthcheck'leri ve `backend`'in `depends_on: condition: service_healthy` ile beklemesi compose dosyasına işlendi (çalışma zamanında doğrulanmadı)
+- [x] `.env.example` eksiksiz, `.env` `.gitignore`'da (ayrıca `.gitignore`'daki `docker-compose.override.yml` ignore satırı kaldırıldı — bu dosya artık commit edilen bir şablon)
+- [x] `docs/docker-setup.md` port tablosu, mimari şema, çalıştırma/doğrulama adımları, geçici dosya uyarısı ve prod farkı notunu içeriyor
+- [x] Geçici dosyalar (`_temp_healthcheck.py`, `_temp_server.js`) açıkça "geçici" olarak işaretlendi
+- [x] `CLAUDE.md`'ye Docker Kuralı eklendi
+
+**AÇIK/BEKLEYEN:** Bu fazın canlı doğrulaması (`docker compose up --build` + health-check curl + `docker compose ps`) bu ortamda Docker bulunmadığı için yapılamamıştır. Kullanıcı Docker kurulu bir ortamda `docs/docker-setup.md`'deki adımları çalıştırıp sonucu bildirdiğinde bu faz ✅ Tamamlandı olarak güncellenecektir.
 
 **Bağımlılıklar:** Faz 2
 
@@ -118,6 +130,8 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 - [ ] İlgili testler yazıldı ve geçiyor
 
 **Not (Faz 2'den taşındı):** Backend bağımlılık yönetimi aracı (Poetry/uv/pip-tools) ve JS/TS workspace aracının (pnpm/npm) kesin kararı bu fazda netleştirilecek — bkz. ADR-013 (AÇIK KARAR).
+
+**Not (Faz 3'ten taşındı):** `docker/backend/Dockerfile` içindeki geçici health-check dosyasının (`apps/backend/src/_temp_healthcheck.py`) silinmesi ve Dockerfile'ın gerçek bağımlılıklarla güncellenmesi bu fazın kapsamına dahildir (bkz. `CLAUDE.md` "Docker Kuralı").
 
 **Bağımlılıklar:** Faz 3
 

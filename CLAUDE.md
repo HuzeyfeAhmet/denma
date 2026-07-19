@@ -33,6 +33,10 @@ AÇIK KARAR olarak işaretlenmiş konular tartışmaya kapalı değildir ama bu 
 
 Yeni bir kod dosyası oluşturmadan önce `docs/monorepo-structure.md` içindeki karar tablosuna bakılır. Tabloda yeri olmayan bir kod türü ortaya çıkarsa, önce tabloya yeni bir satır eklenir, sonra dosya oluşturulur. Kod, "nereye koyayım" belirsizliğiyle rastgele bir dizine yazılmaz.
 
+### Docker Kuralı
+
+Faz 4'ten itibaren backend'e gerçek bağımlılık eklendiğinde, `docker/backend/Dockerfile` aynı faz içinde güncellenir ve `_temp_healthcheck.py` silinir. Aynı prensip web-panel için de geçerlidir. Geçici/placeholder dosyalar bir sonraki ilgili fazda mutlaka temizlenir, projede kalıcı "geçici" dosya bırakılmaz.
+
 ## 4.4 Kod Standartları Referansı
 
 Tam detay: `docs/coding-standards.md`. En kritik 5 kural:
