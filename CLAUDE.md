@@ -29,6 +29,10 @@ AÇIK KARAR olarak işaretlenmiş konular tartışmaya kapalı değildir ama bu 
 - Bir faz sırasında mimari bir karar değişikliği gerekiyorsa, önce `docs/architecture-decisions.md`'ye yeni bir ADR eklenir, sonra koda geçilir.
 - Test yazımı sona bırakılmaz — her faz kendi test kapsamını içerir (unit + gerekiyorsa integration).
 
+### Monorepo Yerleşim Kuralı
+
+Yeni bir kod dosyası oluşturmadan önce `docs/monorepo-structure.md` içindeki karar tablosuna bakılır. Tabloda yeri olmayan bir kod türü ortaya çıkarsa, önce tabloya yeni bir satır eklenir, sonra dosya oluşturulur. Kod, "nereye koyayım" belirsizliğiyle rastgele bir dizine yazılmaz.
+
 ## 4.4 Kod Standartları Referansı
 
 Tam detay: `docs/coding-standards.md`. En kritik 5 kural:

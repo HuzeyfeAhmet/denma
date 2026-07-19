@@ -14,6 +14,17 @@ Bu doküman backend, frontend, veritabanı ve test yazımı için zorunlu standa
 - **Dependency injection:** FastAPI'nin `Depends` mekanizması kimlik doğrulama, tenant context ve veritabanı session'ı için tutarlı şekilde kullanılır; bu mantık endpoint gövdesine kopyalanmaz.
 - **Docstring:** Sadece davranışı kod okuyarak anlaşılamayan, non-obvious durumlarda (gizli kısıt, iş kuralı istisnası) kısa bir açıklama yazılır. Ne yaptığını anlatan gereksiz docstring yazılmaz.
 
+## Monorepo Paket Standartları
+
+- **Dizin isimlendirme:** `apps/*` ve `packages/*` altındaki dizin isimleri `kebab-case` (örn. `web-panel`, `shared-types`).
+- **Python paket isimleri** `snake_case` (örn. `apps/backend` içindeki modüller).
+- **TypeScript/React dosya isimleri:** component dosyaları `PascalCase`, fonksiyon/hook dosyaları `camelCase`.
+- **Zorunlu README:** Her `apps/*` ve `packages/*` alt dizini kendi `README.md`'sine sahip olur ve şu 3 satırı içerir:
+  1. Bu paket ne işe yarar (1 cümle)
+  2. Hangi fazda doldurulacağı
+  3. Hangi paketlere bağımlı olacağı (varsa, yoksa "yok")
+- **Yerleşim kararı:** Yeni bir kod dosyası oluşturmadan önce `docs/monorepo-structure.md` içindeki "hangi kod nereye gider" tablosuna bakılır; tabloda yeri olmayan bir kod türü ortaya çıkarsa önce tabloya yeni satır eklenir, sonra dosya oluşturulur (bkz. `CLAUDE.md` — Monorepo Yerleşim Kuralı).
+
 ## Frontend (React / TypeScript)
 
 - **Strict mode zorunlu.** `tsconfig.json` içinde `strict: true`.

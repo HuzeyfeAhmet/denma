@@ -44,25 +44,37 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 ---
 
-## FAZ 2 — Repo İskeleti ve Araç Zinciri
+## FAZ 2 — Monorepo Yapısı
 
-**Durum:** ⬜ Başlanmadı
+**Durum:** ✅ Tamamlandı
 
 **Kapsam:**
-- Monorepo/çoklu-repo kararı ve dizin yapısı (`backend/`, `frontend/`)
-- Next.js vs. React+Vite kesin kararı (ADR-006'nın kapatılması)
-- Backend bağımlılık yönetimi aracı seçimi (örn. Poetry/uv/pip-tools) ve `requirements.txt`/`pyproject.toml` iskeleti
-- Frontend `package.json` iskeleti
-- Lint/format araçları (ruff/black, ESLint/Prettier) konfigürasyonu
+- Monorepo dizin iskeleti: `apps/` (backend, web-panel, ai-voice), `packages/` (shared-types, shared-config), `docker/`, `infra/`, `scripts/`
+- Her `apps/*` ve `packages/*` altında placeholder `README.md` (ne işe yarar, hangi fazda doldurulacak, bağımlılıkları)
+- Kök seviye workspace tanımı (`package.json`)
+- `scripts/` altında placeholder yardımcı scriptler (`setup.sh`, `dev.sh`)
+- `docs/monorepo-structure.md` — dizin yapısının gerekçesi ve "hangi kod nereye gider" tablosu
+- `CLAUDE.md`'ye "Monorepo Yerleşim Kuralı" eklenmesi
 
-**Kapsam Dışı:**
-- İş mantığı, veritabanı, Docker
+**Kapsam Dışı (bu fazda yapılmayacak):**
+- Gerçek bağımlılık kurulumu (`pip install` / `npm install`)
+- Next.js vs. React+Vite kesin kararı (ADR-006 bu fazda kapatılmadı — ayrı bir fazda netleştirilecek, bkz. not aşağıda)
+- Backend bağımlılık yönetimi aracının (Poetry/uv/pip-tools) kesinleştirilmesi (Faz 4'e taşındı, bkz. ADR-013)
+- Docker dosyaları (gerçek Dockerfile/compose — Faz 3)
+- FastAPI/React kodu
+- CI/CD pipeline dosyası — **AÇIK KARAR:** ileride ayrı bir fazda ele alınacak, bu plana henüz ayrı bir faz olarak eklenmedi
 
 **Kabul Kriterleri:**
-- [ ] ADR-006 kapatıldı (Next.js kararı ADR'ye işlendi)
-- [ ] Backend ve frontend iskelet dizinleri oluşturuldu, boş projeler çalışır durumda (`--version` / `hello world` seviyesi)
-- [ ] Lint/format araçları çalışıyor
-- [ ] İlgili testler yazıldı ve geçiyor
+- [x] Dizin ağacı (`apps/`, `packages/`, `docker/`, `infra/`, `scripts/`) birebir oluşturuldu
+- [x] Her `apps/*` ve `packages/*` altında 3 satırlık standart README mevcut
+- [x] Kök `package.json` workspace tanımını içeriyor (pnpm ortamda bulunamadığı için npm workspaces sözdizimiyle, AÇIK KARAR olarak ADR-013'e not düşüldü)
+- [x] `docs/monorepo-structure.md` gerekçe + karar tablosu + büyüme notunu içeriyor
+- [x] `CLAUDE.md`'ye "Monorepo Yerleşim Kuralı" eklendi, başka bölüm değiştirilmedi
+- [x] Kök `README.md`'ye "Proje Yapısı" bölümü eklendi
+- [x] Hiçbir gerçek bağımlılık kurulmadı, hiçbir Dockerfile/FastAPI/React kodu yazılmadı
+- [x] `phase/faz-2-monorepo-yapisi` branch'inde çalışıldı, tek commit ile `main`'e merge edildi
+
+**Not:** Bu fazın kapsamı, Faz 1'de ön-taslak olarak yazılmış "Repo İskeleti ve Araç Zinciri" tanımından farklılaşarak, kullanıcının verdiği Faz 2 master promptuna göre netleşmiştir. Next.js kararı ve lint/format araçlarının kurulumu bu fazdan çıkarılmış, ilerleyen bir fazda ele alınacak şekilde işaretlenmiştir.
 
 **Bağımlılıklar:** Faz 1
 
@@ -104,6 +116,8 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 - [ ] `/health` endpoint çalışıyor
 - [ ] Yapılandırılmış (JSON) loglama kurulu ve çalışıyor
 - [ ] İlgili testler yazıldı ve geçiyor
+
+**Not (Faz 2'den taşındı):** Backend bağımlılık yönetimi aracı (Poetry/uv/pip-tools) ve JS/TS workspace aracının (pnpm/npm) kesin kararı bu fazda netleştirilecek — bkz. ADR-013 (AÇIK KARAR).
 
 **Bağımlılıklar:** Faz 3
 

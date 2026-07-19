@@ -62,7 +62,7 @@ Yeni bir mimari karar gerektiğinde buraya yeni bir ADR eklenir, numaralandırma
 
 **Decision:** React + TypeScript. Next.js kullanımı öneriliyor.
 
-**Consequences / AÇIK KARAR:** Next.js vs. saf React + Vite kararı kesinleştirilmemiştir — **Faz 2'de netleştirilecek**. Bu karar routing, SSR/SSG ihtiyacı ve build tooling'i doğrudan etkileyeceğinden Faz 2'nin girdisidir.
+**Consequences / AÇIK KARAR:** Next.js vs. saf React + Vite kararı kesinleştirilmemiştir. Faz 2'nin kapsamı monorepo dizin iskeletiyle sınırlandırıldığından bu karar Faz 2'de kapatılmamıştır — **ilerleyen bir fazda (frontend çalışmasının fiilen başladığı fazda) netleştirilecek**. Bu karar routing, SSR/SSG ihtiyacı ve build tooling'i doğrudan etkiler.
 
 ---
 
@@ -127,3 +127,13 @@ Yeni bir mimari karar gerektiğinde buraya yeni bir ADR eklenir, numaralandırma
 **Decision:** `.env` dosyaları asla commit edilmez (`.gitignore` ile engellenir). `.env.example` her zaman güncel tutulur ve gerçek değer içermez.
 
 **Consequences / AÇIK KARAR:** Production ortamda secrets için bir vault/secret manager (örn. HashiCorp Vault, AWS Secrets Manager, Doppler) kullanımı **AÇIK KARAR** — Faz 29'da (Production Hazırlığı) netleştirilecek.
+
+---
+
+## ADR-013: Monorepo Workspace Aracı
+
+**Context:** Faz 2'de `apps/*` ve `packages/*` altında birbirine bağımlı olacak JS/TS paketleri için kök seviyede bir workspace tanımı gerekiyordu. Plan `pnpm` workspaces kullanmaktı (npm'e göre daha hızlı, daha az disk kullanımı).
+
+**Decision:** Faz 2 sırasında bu geliştirme ortamında `pnpm` kurulu bulunamadı. Bu yüzden kök `package.json`, hem npm hem pnpm ile uyumlu standart `workspaces` alanı kullanılarak **npm workspaces sözdizimiyle geçici olarak** kuruldu.
+
+**Consequences / AÇIK KARAR:** Workspace aracının (`pnpm` vs. `npm`) kesin kararı ve backend tarafının Python bağımlılık yönetim aracı (Poetry/uv/pip-tools) **AÇIK KARAR** — Faz 4'te (Backend Temeli) netleştirilecek. O zamana kadar sessizce farklı bir araca geçilmeyecek; bu ADR güncellenmeden karar değiştirilmez.
