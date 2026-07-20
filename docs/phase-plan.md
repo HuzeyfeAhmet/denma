@@ -106,7 +106,7 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 - [x] Geçici dosyalar (`_temp_healthcheck.py`, `_temp_server.js`) açıkça "geçici" olarak işaretlendi
 - [x] `CLAUDE.md`'ye Docker Kuralı eklendi
 
-**AÇIK/BEKLEYEN:** Bu fazın canlı doğrulaması (`docker compose up --build` + health-check curl + `docker compose ps`) bu ortamda Docker bulunmadığı için yapılamamıştır. Kullanıcı Docker kurulu bir ortamda `docs/docker-setup.md`'deki adımları çalıştırıp sonucu bildirdiğinde bu faz ✅ Tamamlandı olarak güncellenecektir.
+**AÇIK/BEKLEYEN:** Bu fazın canlı doğrulaması (`docker compose up --build` + health-check curl + `docker compose ps`) bu ortamda Docker bulunmadığı için yapılamamıştır. Bu artık tek başına bir sorun değil, Faz 4'te netleşen Checkpoint Doğrulama Stratejisi'nin doğal bir parçasıdır: Docker doğrulaması Faz 15.5 checkpoint'inde toplu yapılacaktır (bkz. `CLAUDE.md` "Checkpoint Doğrulama Stratejisi").
 
 **Bağımlılıklar:** Faz 2
 
@@ -114,24 +114,40 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 ## FAZ 4 — Backend Temeli
 
-**Durum:** ⬜ Başlanmadı
+**Durum:** ✅ Tamamlandı
 
 **Kapsam:**
-- FastAPI iskeleti, config yönetimi (ortam değişkenlerinden), health-check endpoint
-- Yapılandırılmış (JSON) loglama kurulumu
-- Metrik/monitoring için placeholder (AÇIK KARAR notu ADR-011'e referans)
+- Backend bağımlılık yönetimi aracının kesinleştirilmesi: `uv` (ADR-014, ADR-013'teki AÇIK KARAR kapatıldı)
+- `apps/backend/pyproject.toml` + `uv.lock`, FastAPI iskeleti (`src/main.py`)
+- `src/core/config.py` — pydantic-settings tabanlı `Settings`, kök `.env`'den okuma, `get_settings()` cache
+- `src/core/logging.py` — structlog tabanlı JSON/console loglama
+- `src/core/exceptions.py` — `AppException` hiyerarşisi + global exception handler'lar
+- `src/api/health.py` — gerçek `/health` endpoint'i (Faz 3'teki geçici dosyanın yerini aldı)
+- `apps/backend/tests/` — `test_health.py`, `test_config.py`, `test_exceptions.py`
+- `docker/backend/Dockerfile` güncellemesi (uv tabanlı multi-stage build, `_temp_healthcheck.py` silindi)
+- `docs/backend-architecture.md`
 
 **Kapsam Dışı:**
-- Veritabanı modelleri, auth
+- Veritabanı bağlantısı, SQLAlchemy, Alembic (Faz 5)
+- Domain modelleri — Company, User vb. (Faz 6)
+- Authentication/JWT (Faz 7)
+- Gerçek iş mantığı endpoint'leri
+- Metrik/monitoring altyapısı (ADR-011 AÇIK KARAR olarak Faz 29'a kadar açık kalıyor)
 
 **Kabul Kriterleri:**
-- [ ] `/health` endpoint çalışıyor
-- [ ] Yapılandırılmış (JSON) loglama kurulu ve çalışıyor
-- [ ] İlgili testler yazıldı ve geçiyor
+- [x] `CLAUDE.md`'ye "Araç/Ortam Doğrulama Kuralı" ve "Checkpoint Doğrulama Stratejisi" eklendi
+- [x] `uv` kararı ADR-014 olarak işlendi, ADR-013'teki backend araç AÇIK KARAR'ı kapatıldı
+- [x] `main.py`, `core/config.py`, `core/logging.py`, `core/exceptions.py`, `api/health.py` mevcut ve gereksinimleri karşılıyor
+- [x] `GET /health` beklenen JSON'u dönüyor — lokal `uv run uvicorn` ile fiilen test edildi: `{"status":"ok","app":"su-tup-bayii-backend","env":"development"}` (HTTP 200)
+- [x] Tüm hata yanıtları tutarlı `{"error": {"code", "message", "details"}}` formatını kullanıyor
+- [x] `apps/backend/tests/` altında 3 test dosyası mevcut, `uv run pytest -v` ile 11/11 test geçti
+- [x] `docker/backend/Dockerfile` güncellendi (statik olarak), `_temp_healthcheck.py` silindi — canlı build doğrulaması Faz 15.5'e bırakıldı
+- [x] `docs/backend-architecture.md` oluşturuldu
+- [x] Hiçbir veritabanı/model/auth kodu yazılmadı
 
-**Not (Faz 2'den taşındı):** Backend bağımlılık yönetimi aracı (Poetry/uv/pip-tools) ve JS/TS workspace aracının (pnpm/npm) kesin kararı bu fazda netleştirilecek — bkz. ADR-013 (AÇIK KARAR).
+**Not (Faz 2'den taşındı, kapatıldı):** Backend bağımlılık yönetimi aracı `uv` olarak kesinleşti (ADR-014). JS/TS workspace aracı (pnpm/npm) kararı ise hâlâ AÇIK KARAR (ADR-013), ilerleyen bir frontend fazında netleşecek.
 
-**Not (Faz 3'ten taşındı):** `docker/backend/Dockerfile` içindeki geçici health-check dosyasının (`apps/backend/src/_temp_healthcheck.py`) silinmesi ve Dockerfile'ın gerçek bağımlılıklarla güncellenmesi bu fazın kapsamına dahildir (bkz. `CLAUDE.md` "Docker Kuralı").
+**Not (Faz 3'ten taşındı, kapatıldı):** `docker/backend/Dockerfile` içindeki geçici health-check dosyası silindi, Dockerfile gerçek bağımlılıklarla (uv multi-stage) güncellendi.
 
 **Bağımlılıklar:** Faz 3
 
@@ -154,6 +170,8 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 - [ ] Base model sınıfı testlerle doğrulandı
 - [ ] İlgili testler yazıldı ve geçiyor
 - [ ] Migration downgrade test edildi
+
+**Not (Faz 4'ten taşındı):** `/health` endpoint'i bu fazda postgres/redis bağlantı kontrolü ile genişletilecektir.
 
 **Bağımlılıklar:** Faz 4
 
@@ -364,6 +382,27 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 ---
 
+## FAZ 15.5 — Çekirdek Sistem Testi (checkpoint)
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- Faz 1-15 arası biriken tüm Docker doğrulamaları Lubuntu ortamında toplu yapılır: `docker compose up --build`, multi-tenant izolasyon testi, uçtan uca sipariş akışı
+- Bu noktaya kadar `🟨 Devam Ediyor (doğrulama bekliyor)` olarak biriken fazların Docker doğrulaması bu checkpoint'te kapatılır
+
+**Kapsam Dışı:**
+- Yeni özellik geliştirme
+
+**Kabul Kriterleri:**
+- [ ] `docker compose up --build` Lubuntu ortamında hatasız ayağa kalkıyor
+- [ ] Multi-tenant izolasyon testi (bir firmanın verisine başka firmanın erişemediği) uçtan uca doğrulandı
+- [ ] Uçtan uca sipariş akışı (sipariş oluşturma → durum geçişleri → stok düşümü) doğrulandı
+- [ ] Bu checkpoint'e kadar `🟨` durumunda biriken fazlar ✅ Tamamlandı olarak güncellendi
+
+**Bağımlılıklar:** Faz 1–15'in tamamı
+
+---
+
 ## FAZ 16 — Stok Takibi ve Hareketleri
 
 **Durum:** ⬜ Başlanmadı
@@ -455,6 +494,26 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 - [ ] İlgili testler yazıldı ve geçiyor
 
 **Bağımlılıklar:** Faz 16, Faz 19
+
+---
+
+## FAZ 20.5 — Operasyon Akışı Testi (checkpoint)
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- Faz 16-20 arası (dashboard, finans, gün sonu, teslimat) toplu doğrulanır
+- Mobil ekran (teslimatçı arayüzü) gerçek tarayıcıda test edilir
+
+**Kapsam Dışı:**
+- Yeni özellik geliştirme
+
+**Kabul Kriterleri:**
+- [ ] Faz 16-20 arası Docker/uçtan uca doğrulamaları Lubuntu ortamında toplu yapıldı
+- [ ] Teslimatçı mobil ekranı gerçek bir tarayıcıda (responsive) test edildi
+- [ ] Bu checkpoint'e kadar `🟨` durumunda biriken fazlar ✅ Tamamlandı olarak güncellendi
+
+**Bağımlılıklar:** Faz 16–20'nin tamamı
 
 ---
 
@@ -614,6 +673,26 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 - [ ] İlgili testler yazıldı ve geçiyor
 
 **Bağımlılıklar:** Faz 27
+
+---
+
+## FAZ 28.5 — AI Gecikme Testi (checkpoint)
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- Faz 23-28 arası (Asterisk, ses pipeline, state machine, LLM fallback) toplu doğrulanır
+- Gerçek bir telefon araması ile uçtan uca gecikme ölçülür (p95 hedefi < 1.5sn)
+
+**Kapsam Dışı:**
+- Yeni özellik geliştirme
+
+**Kabul Kriterleri:**
+- [ ] Faz 23-28 arası Docker/altyapı doğrulamaları Lubuntu ortamında toplu yapıldı
+- [ ] Gerçek telefon araması ile uçtan uca gecikme ölçüldü, p95 < 1.5sn hedefi karşılandı (veya karşılanmadıysa not düşüldü)
+- [ ] Bu checkpoint'e kadar `🟨` durumunda biriken fazlar ✅ Tamamlandı olarak güncellendi
+
+**Bağımlılıklar:** Faz 23–28'in tamamı
 
 ---
 

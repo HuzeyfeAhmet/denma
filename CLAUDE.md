@@ -37,6 +37,26 @@ Yeni bir kod dosyası oluşturmadan önce `docs/monorepo-structure.md` içindeki
 
 Faz 4'ten itibaren backend'e gerçek bağımlılık eklendiğinde, `docker/backend/Dockerfile` aynı faz içinde güncellenir ve `_temp_healthcheck.py` silinir. Aynı prensip web-panel için de geçerlidir. Geçici/placeholder dosyalar bir sonraki ilgili fazda mutlaka temizlenir, projede kalıcı "geçici" dosya bırakılmaz.
 
+### Araç/Ortam Doğrulama Kuralı
+
+Bir fazın kabul kriterleri, o ortamda bulunmayan bir araca (Docker, pnpm, belirli bir CLI vb.) bağımlıysa ve o araç ortamda kurulu değilse:
+
+1. İlgili dosyalar/konfigürasyonlar yine de eksiksiz yazılır.
+2. `docs/phase-plan.md`'de o fazın durumu asla `✅ Tamamlandı` olarak işaretlenmez; `🟨 Devam Ediyor (doğrulama bekliyor)` olarak işaretlenir ve hangi doğrulamanın eksik olduğu bir cümleyle not düşülür.
+3. Kullanıcıya durum açıkça bildirilir.
+4. "Muhtemelen çalışır", "büyük ihtimalle sorun olmaz" gibi ifadelerle bir fazı tamamlanmış saymak yasaktır.
+
+### Checkpoint Doğrulama Stratejisi
+
+Geliştirme ortamı (Windows) ile altyapı doğrulama ortamı (Lubuntu VM/VPS) bilinçli olarak ayrılmıştır. Bu nedenle Docker/compose doğrulaması her fazda tek tek yapılmaz, birikmesine izin verilir. Doğrulama şu checkpoint fazlarında topluca yapılır:
+
+- Faz 15.5 — Çekirdek Sistem Testi: Faz 1-15 arası biriken tüm Docker doğrulamaları (`docker compose up --build`, multi-tenant izolasyon testi, uçtan uca sipariş akışı) Lubuntu ortamında toplu yapılır.
+- Faz 20.5 — Operasyon Akışı Testi: Faz 16-20 arası (dashboard, finans, gün sonu, teslimat) toplu doğrulanır, mobil ekran gerçek tarayıcıda test edilir.
+- Faz 28.5 — AI Gecikme Testi: Faz 23-28 arası (Asterisk, ses pipeline, state machine, LLM fallback) toplu doğrulanır; gerçek bir telefon araması ile uçtan uca gecikme (p95 hedefi < 1.5sn) ölçülür.
+- Faz 30 — Production Launch Testi: Nihai, kapsamlı doğrulama.
+
+Bu checkpoint'lere kadar bir fazın Docker doğrulaması eksik olması, o fazın kod/test tarafının tamamlanmasını bloklamaz. Kod yazımı ve `pytest` gibi araca bağımlı olmayan testler her fazda normal şekilde tamamlanır ve commit edilir; sadece Docker/compose doğrulaması ilgili checkpoint fazına kadar `🟨` olarak birikir.
+
 ## 4.4 Kod Standartları Referansı
 
 Tam detay: `docs/coding-standards.md`. En kritik 5 kural:

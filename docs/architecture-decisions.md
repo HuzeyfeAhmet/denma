@@ -136,4 +136,14 @@ Yeni bir mimari karar gerektiğinde buraya yeni bir ADR eklenir, numaralandırma
 
 **Decision:** Faz 2 sırasında bu geliştirme ortamında `pnpm` kurulu bulunamadı. Bu yüzden kök `package.json`, hem npm hem pnpm ile uyumlu standart `workspaces` alanı kullanılarak **npm workspaces sözdizimiyle geçici olarak** kuruldu.
 
-**Consequences / AÇIK KARAR:** Workspace aracının (`pnpm` vs. `npm`) kesin kararı ve backend tarafının Python bağımlılık yönetim aracı (Poetry/uv/pip-tools) **AÇIK KARAR** — Faz 4'te (Backend Temeli) netleştirilecek. O zamana kadar sessizce farklı bir araca geçilmeyecek; bu ADR güncellenmeden karar değiştirilmez.
+**Consequences / AÇIK KARAR:** Workspace aracının (`pnpm` vs. `npm`) kesin kararı **AÇIK KARAR** olarak kalmaya devam ediyor — ilerleyen bir fazda (frontend çalışmasının fiilen başladığı fazda) netleştirilecek. Backend tarafının Python bağımlılık yönetim aracı kararı Faz 4'te kapatılmıştır — bkz. ADR-014.
+
+---
+
+## ADR-014: Backend Bağımlılık Yönetimi Aracı
+
+**Context:** Faz 2'de backend bağımlılık yönetimi aracı (Poetry/uv/pip-tools) AÇIK KARAR olarak bırakılmıştı (bkz. ADR-013). Faz 4'te `apps/backend` için gerçek bir `pyproject.toml` ve bağımlılık kurulumu gerekiyor.
+
+**Decision:** `uv` kullanılacak. Gerekçe: hızlı (Rust tabanlı resolver), modern, `pyproject.toml` tabanlı, tek araçla hem sanal ortam hem bağımlılık kilitleme hem script çalıştırma (`uv run`) sağlıyor.
+
+**Consequences:** `apps/backend/pyproject.toml` `uv` ile yönetilir; bağımlılık kurulumu `uv sync`, script/test çalıştırma `uv run <komut>` ile yapılır. `docker/backend/Dockerfile` build stage'i `uv sync` kullanacak şekilde güncellenmiştir (bkz. `docs/backend-architecture.md`). Bu karar ile Poetry/pip-tools seçenekleri kapatılmıştır; AÇIK KARAR etiketi kaldırılmıştır.
