@@ -219,3 +219,33 @@ Yeni bir mimari karar gerektiğinde buraya yeni bir ADR eklenir, numaralandırma
 5. Ayrıca ele alınan daha küçük bulgular: `employee_service`'e `IntegrityError` → `409 ConflictError` çevirisi (aynı email ile çalışan oluşturma artık anlamlı bir hata veriyor), `register_company`'nin rol sorgusuna `company_id IS NULL` filtresi (ileride firma-bazlı özel rol eklenirse `MultipleResultsFound` riskini önler) ve çıplak `RuntimeError` yerine `ConfigurationError` (yeni `AppException` alt sınıfı), bir `firma_admini`'nin başka bir `firma_admini`/`super_admin` kaydını değiştirememesi (admin'ler arası ele geçirmeyi önler), `verify_password`'ün argon2'nin `InvalidHashError`/`VerificationError`'ını da (ayrı loglanarak) yakalayıp güvenli tarafta (`False`) kalması, ve `core/roles.py::RoleName` (`StrEnum`) ile rol adı string literal'lerinin tek bir merkezi kaynağa taşınması.
 
 **Consequences:** Bu değişiklikler geriye dönük uyumludur (mevcut testlerin hiçbiri kırılmadı, aksine biri — `PATCH /employees/{id}` ile rol değişikliğinin session içinde bayat kalan `role` ilişkisi yüzünden fiilen uygulanmaması — bu sertleştirme turunda yazılan yeni bir test tarafından yakalanıp ayrıca düzeltildi). `apply_tenant_scope`'un session-seviyesinde bir SQLAlchemy `do_orm_execute` event listener ile tam olarak zorlanması (yani fonksiyon hiç çağrılmasa bile filtre dayatılması) bu turda **yapılmamıştır** — mimari karmaşıklığı ve yanlışlıkla meşru sorguları (login öncesi `Company`/`Role` sorguları gibi) kırma riski, `TenantScopedBase` + CI reflection testinin getirdiği kazanca göre bu aşamada orantısız bulunmuştur; ileride ihtiyaç doğarsa AÇIK KARAR olarak değerlendirilebilir.
+
+---
+
+## ADR-021: Operator Rolüne `customer.read`/`customer.create` İzni (Düzeltme Notu)
+
+**Context:** Faz 6 seed data'sında `operator` rolüne tam `customer.manage` izni verilmişti. Proje tanımında "Operatör: sadece sipariş yönetebilir" deniyor, ama sipariş alabilmesi için önce müşteriyi görebilmesi (arayan kişiyi bulmak) ve yeni müşteri oluşturabilmesi (ilk kez arayan biri) gerekiyor — düzenleme/pasifleştirme yetkisi ise gerekmiyor.
+
+**Decision:** Faz 10'da `customer.read` ve `customer.create` iki ayrı izin anahtarı olarak tanımlandı. `operator`'ün `customer.manage` izni **kaldırıldı**, yerine `customer.read` + `customer.create` verildi (veri migration'ı `2f1a6ea3364c`). `firma_admini`, zaten sahip olduğu `customer.manage`'e ek olarak `customer.read` + `customer.create`'i de aldı (`require_permission` tam eşleşme yaptığı için "manage" alt izinleri kapsamıyor — bkz. Bölüm 4 gerekçesi, docs/multi-tenant-architecture.md).
+
+**Consequences:** `POST /customers` → `customer.create`, `GET /customers`(`/search`, `/{id}`) → `customer.read`, `PATCH /customers/{id}`(`/deactivate`) → `customer.manage`. Bu üçlü izin deseni (`resource.read`/`resource.create`/`resource.manage`), Faz 11+'ta yazılacak diğer CRM/iş modülleri (ürün, stok, sipariş) için de referans şablon olarak kullanılabilir.
+
+---
+
+## ADR-022: `GET /customers/search` — Servis-to-Servis Kimlik Doğrulama AÇIK KARAR
+
+**Context:** `GET /customers/search?phone=...`, ileride (Faz 23+) AI telefon sisteminin "LOOKUP_CUSTOMER" adımının doğrudan dayanacağı endpoint'tir. Bu fazda endpoint `require_permission("customer.read")` ile korunmuştur — yani bir insan kullanıcının JWT access token'ını gerektirir.
+
+**Decision:** Faz 23+'ta AI sisteminin bu endpoint'i nasıl çağıracağı (servis-to-servis auth: paylaşılan bir API key, mTLS, dahili bir service-account JWT'si, ya da AI servisinin backend'in aynı süreç içi bir fonksiyonunu çağırması vb.) **henüz tasarlanmamıştır**. Bu bilinçli olarak bir **AÇIK KARAR** olarak işaretlenir ve Faz 22 (Bildirim Sistemi) veya Faz 23 (Asterisk Kurulumu) öncesine bırakılır.
+
+**Consequences:** Bu fazda `GET /customers/search` sadece insan kullanıcılar (mevcut JWT akışıyla) tarafından çağrılabilir durumda kalır. Faz 22/23 öncesi bu ADR'ye dönülüp servis-to-servis kimlik doğrulama mekanizması netleştirilmeden AI entegrasyonuna başlanmayacaktır (bkz. `docs/phase-plan.md` Faz 22/23 notu).
+
+---
+
+## ADR-023: Müşteri Özet Alanları — Denormalize mi, Sorgu Zamanı mı?
+
+**Context:** Proje tanımında CRM için "toplam sipariş sayısı", "son sipariş tarihi", "favori ürünler" gibi türetilmiş alanlar listelenmiş. Bu fazda `Order` modeli henüz yok (Faz 14'te gelecek), bu yüzden bu alanlar hesaplanamaz.
+
+**Decision:** Bu alanlar `Customer` tablosunda **denormalize edilerek saklanmayacak**. Bunun yerine Faz 14+'ta (Order modeli kurulduktan sonra) sorgu zamanında (`JOIN`/aggregate ile) hesaplanacak ve ayrı bir `GET /customers/{id}/summary` endpoint'i olarak sunulacaktır.
+
+**Consequences:** Bu fazda `Customer` şemasında bu alanlar için **hiç yer açılmamıştır** (ne şema seviyesinde ne Pydantic seviyesinde) — YAGNI prensibi, Faz 9'daki "firma bazlı özel rol" kararıyla aynı gerekçe. Gerekçe: denormalize edilmiş alanlar, her sipariş oluştuğunda/güncellendiğinde senkronize edilmesi gereken ek bir tutarlılık yüküdür (hata payı yüksek); sorgu zamanında hesaplama, veri tutarlılığını veritabanı seviyesinde garanti eder ve senkronizasyon karmaşıklığından kaçınır. `docs/phase-plan.md`'deki Faz 14 notuna bu `summary` endpoint'i referansı eklenmiştir.

@@ -336,45 +336,57 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 ---
 
-## FAZ 10 — Kullanıcı ve Rol Yönetimi
+## FAZ 10 — CRM Müşteri Modülü
 
-**Durum:** ⬜ Başlanmadı
+**Durum:** ✅ Tamamlandı
 
 **Kapsam:**
-- Kullanıcı CRUD (firma admini kendi firmasının kullanıcılarını yönetir)
-- Rol/izin matrisi netleştirmesi ve enforcement
+- `Customer` modeli (`TenantScopedBase`'den türer): `full_name`, `phone` (normalize edilmiş, `(company_id, phone)` unique), `address`, `neighborhood`, `notes`, `is_active`
+- `core/phone_utils.py::normalize_phone_number()` — merkezi telefon normalizasyonu (Türkçe formatlar → `+90XXXXXXXXXX`)
+- `POST/GET/PATCH /customers`, `PATCH /customers/{id}/deactivate`, **`GET /customers/search?phone=...`** (AI'ın ileride kullanacağı, en kritik endpoint)
+- İzin ayrımı: `customer.read`/`customer.create` (operator) vs `customer.manage` (firma_admini) — veri migration'ı `2f1a6ea3364c` (ADR-021, Faz 6 seed data düzeltmesi)
+- Migration `231f3fbd1cc8` (gerçek `alembic revision --autogenerate` ile üretildi — bu projede ilk kez, PostgreSQL artık kalıcı olarak mevcut)
+- `docs/customer-management.md`
 
 **Kapsam Dışı:**
-- CRM, sipariş modülleri
+- Sipariş geçmişi, toplam sipariş sayısı, favori ürünler (ADR-023 — Faz 14+'a, `GET /customers/{id}/summary` olarak)
+- Abone numarası alanı (Faz 11)
+- AI telefon entegrasyonunun kendisi (Faz 23+) — sadece arama endpoint'i hazır
 
 **Kabul Kriterleri:**
-- [ ] Kullanıcı CRUD uçtan uca çalışıyor
-- [ ] Rol bazlı erişim testlerle doğrulandı
-- [ ] İlgili testler yazıldı ve geçiyor
+- [x] `Customer` modeli `TenantMixin`'den türüyor (`TenantScopedBase` üzerinden), `(company_id, phone)` unique constraint mevcut
+- [x] `normalize_phone_number()` merkezi fonksiyonu çalışıyor (13 test, farklı formatlar)
+- [x] CRUD endpoint'leri çalışıyor, `operator`/`firma_admini` yetki ayrımı doğru ve canlı test edildi
+- [x] `GET /customers/search?phone=...` normalize edilmemiş girdiyle bile doğru müşteriyi buluyor — **gerçek curl ile kanıtlandı**
+- [x] Hard delete yok, `PATCH .../deactivate` var
+- [x] Türetilmiş alanlar bu fazda eklenmedi, karar ADR-023'te dokümante edildi
+- [x] 5 test dosyası (`test_customers_api`, `test_phone_normalization`, `test_customers_search`, `test_customers_isolation`, `test_customers_permissions`) mevcut, gerçek PostgreSQL'e karşı 32/32 test geçti (regresyon dahil)
+- [x] Cross-tenant izolasyon canlı kanıtlandı: Firma A'nın müşterisini Firma B ne listede ne `GET /{id}`'de ne `search`'te göremedi (404)
+- [x] `docs/customer-management.md` oluşturuldu
+- [x] Abone numarası, sipariş/stok/ürün modülleri yazılmadı
 
-**Not (Faz 9'dan taşındı — ÖNEMLİ, faz başlangıcında kullanıcıyla teyit edilmeli):** Faz 9, "çalışan (employee) yönetimi" adı altında zaten `POST/GET/PATCH /employees` (kullanıcı CRUD, firma admini kendi firmasının kullanıcılarını yönetir) ve rol atama kısıtını (`ASSIGNABLE_ROLES_BY_ADMIN`) teslim etti. Bu fazın yukarıdaki ön-taslak kapsamı Faz 9'un teslim ettiğiyle büyük ölçüde örtüşüyor. Bu faz gerçekten başladığında, gerçek master prompt'un kapsamı bu örtüşmeyi nasıl ele aldığını (örn. tamamen farklı bir konuya mı odaklanıyor, yoksa Faz 9'un üzerine mi ince ayar yapıyor) netleştirecektir — `CLAUDE.md` 4.8 checklist'i gereği bu fazın kapsamı kullanıcıyla teyit edilmeden koda geçilmemelidir.
-
-**Not (Faz 9'dan taşındı):** `docs/company-management.md`'deki desen (apply_tenant_scope + require_permission + ASSIGNABLE_ROLES_BY_ADMIN benzeri açık izin listeleri + hard delete yerine is_active) bu fazda da birebir takip edilecek.
+**Not — kapsam netleştirmesi:** Bu fazın gerçek master promptu, Faz 1'de ön-taslak olarak yazdığım "Kullanıcı ve Rol Yönetimi" kapsamından tamamen farklı çıktı — o kapsam zaten Faz 9'da "çalışan yönetimi" olarak teslim edilmişti (bkz. eski not, kaldırıldı). Gerçek Faz 10, ön-taslakta Faz 11'e ayrılmış olan "Customer modeli" içeriğini kapsadı. Faz 11'in notu buna göre güncellendi (aşağıya bak).
 
 **Bağımlılıklar:** Faz 9
 
 ---
 
-## FAZ 11 — Müşteri/Abone Temel Modeli
+## FAZ 11 — Abone Numarası ve Genişletilmiş Müşteri Alanları
 
 **Durum:** ⬜ Başlanmadı
 
 **Kapsam:**
-- `Customer`/`Subscription` temel modelleri (isim, telefon, adres, abonelik tipi)
-- Temel CRUD endpoint'leri
+- Abone numarası alanı, `Customer` modeline yeni bir migration ile eklenecek (bkz. `docs/customer-management.md` "Faz 11'e Not")
+- Telefon numarası birincil arama anahtarı olmaya devam eder; abone numarası ikincil/opsiyonel bir eşleme olarak eklenir
 
 **Kapsam Dışı:**
-- CRM'in gelişmiş özellikleri (notlar, etiketleme, geçmiş)
+- CRM'in gelişmiş özellikleri (etiketleme, geçmiş) — Faz 12
 
 **Kabul Kriterleri:**
-- [ ] Müşteri/abone CRUD uçtan uca çalışıyor, `company_id` izolasyonuna tabi
-- [ ] PII alanları `docs/security-and-compliance.md`'deki listeye işlendi
+- [ ] Abone numarası alanı eklendi, migration geri alınabilir
 - [ ] İlgili testler yazıldı ve geçiyor
+
+**Not — kapsam netleştirmesi (ÖNEMLİ, faz başlangıcında kullanıcıyla teyit edilmeli):** Faz 1'de bu fazın ön-taslağı "Customer/Subscription temel modelleri" olarak yazılmıştı — ama `Customer` modeli (isim, telefon, adres, mahalle, notlar) zaten Faz 10'da kuruldu. Bu fazın gerçek kapsamı sadece `docs/customer-management.md`'deki "Faz 11'e Not"ta öngörülen abone numarası eklentisi olabilir; gerçek master prompt geldiğinde teyit edilmelidir.
 
 **Bağımlılıklar:** Faz 10
 
@@ -434,6 +446,8 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 - [ ] Sipariş oluşturma/listeleme uçtan uca çalışıyor, `company_id` izolasyonuna tabi
 - [ ] İlgili testler yazıldı ve geçiyor
 - [ ] Migration geri alınabilir (downgrade test edildi)
+
+**Not (Faz 10'dan taşındı, ADR-023):** `GET /customers/{id}/summary` endpoint'i burada eklenecek: toplam sipariş sayısı, son sipariş tarihi, favori ürünler (en çok sipariş edilen ürün) — sorgu zamanında `JOIN`/aggregate ile hesaplanır, `Customer` tablosunda denormalize edilmez.
 
 **Bağımlılıklar:** Faz 11, Faz 13
 
@@ -651,6 +665,8 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 - [ ] SIP trunk üzerinden test araması karşılanıyor
 - [ ] Çağrı kaydı başlatılmadan önce KVKK kapsamında bilgilendirme anonsu oynatılır ve bu davranış test edilir
 - [ ] İlgili testler yazıldı ve geçiyor
+
+**Not (Faz 10'dan taşındı, ADR-022 — AÇIK KARAR):** AI telefon sisteminin `GET /customers/search?phone=...`'u nasıl çağıracağı (servis-to-servis kimlik doğrulama: API key, mTLS, dahili service-account JWT'si vb.) bu faz başlamadan önce netleştirilmelidir; bu faza kadar bırakılan bir AÇIK KARAR'dır (bkz. `docs/customer-management.md`). Not: Faz 1'deki ön-taslak plan bu notu "Faz 22 (Bildirim Sistemi)" için öngörmüştü, ama mevcut plandaki Faz 22 "Yönetim Paneli Frontend Temeli" — bu yüzden not doğrudan buraya (Faz 23) eklendi.
 
 **Bağımlılıklar:** Faz 0.5 (spike tamamlanmış olmalı)
 
