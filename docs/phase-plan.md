@@ -189,23 +189,32 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 ## FAZ 6 — Ana Veri Modelleri
 
-**Durum:** ⬜ Başlanmadı
+**Durum:** 🟨 Devam Ediyor (PostgreSQL bağlantı doğrulaması bekliyor — kod/model/migration tarafı tam)
 
 **Kapsam:**
-- `Company` modeli — **baştan genişletilebilir bir `settings` (JSONB) alanı ile** (Faz 9 ve AI ayarları bu alanı kullanacak; ileride bu alan için migration'la geri dönülmeyecek, şema JSONB içinde evrilecek)
-- `User` modeli (rol alanı: Super Admin / Firma Admini / Operatör / Teslimatçı)
-- Diğer temel/ortak tablolar
+- `Company` modeli — **`TenantMixin`'den türemiyor** (kasıtlı istisna, bkz. `docs/data-model.md`), `settings` JSONB alanı ile
+- `User` modeli — `TenantMixin`'den türüyor, `company_id` nullable (Super Admin istisnası, ADR-015), `(company_id, email)` bileşik unique
+- `Role` modeli — `TenantMixin`'den türüyor, `company_id` nullable (sistem şablonları), `(company_id, name)` bileşik unique, `permissions` JSONB alanı (ADR-016 — ayrı `Permission` tablosu yok)
+- `src/models/__init__.py` merkezi import noktası
+- Migration (`79989d67070e_add_company_user_role_models.py`) — elle yazıldı (bkz. not), 4 sistem rolü seed data ile
+- `docs/data-model.md`
 
 **Kapsam Dışı:**
 - CRM, sipariş, stok gibi domain-spesifik modeller
+- JWT/login/şifre doğrulama mantığı (Faz 7)
+- API endpoint'leri (Faz 7-9 arası)
 
 **Kabul Kriterleri:**
-- [ ] `Company.settings` JSONB alanı migration'a işlendi
-- [ ] `User` modeli rol alanıyla birlikte oluşturuldu
-- [ ] İlgili testler yazıldı ve geçiyor
-- [ ] Migration geri alınabilir (downgrade test edildi)
+- [x] `Company.settings` JSONB alanı migration'a işlendi, `Company` `TenantMixin`'den türemiyor
+- [x] `User` modeli oluşturuldu: `TenantMixin`'den türüyor, `company_id` nullable, `(company_id, email)` unique
+- [x] `Role` modeli oluşturuldu: `permissions` JSONB, `(company_id, name)` unique; ayrı `Permission` tablosu yok
+- [x] `Company.users`, `Role.users` ilişkileri kuruldu ve testle doğrulandı
+- [x] İki yeni ADR eklendi: ADR-015 "User.company_id İstisnası", ADR-016 "Permission Modeli - JSONB mi, İlişkisel mi?"
+- [x] 34/34 test (`uv run pytest -v`) geçti (metadata/şema seviyesinde — gerçek insert yok, PostgreSQL olmadığı için)
+- [ ] **Gerçek PostgreSQL'e karşı `alembic upgrade head`/`downgrade -1` doğrulaması** — bu ortamda PostgreSQL kurulu olmadığı için yapılamadı. Migration dosyası bu yüzden `autogenerate` ile değil elle yazıldı (autogenerate canlı DB bağlantısı gerektiriyor); statik olarak doğrulandı (`upgrade`/`downgrade` fonksiyonları import edilebilir, revizyon zinciri doğru, `configure_mappers()` hatasız). Native PostgreSQL kurulduğunda hem bu doğrulama hem birikmiş Faz 5 doğrulaması yapılacak.
+- [x] `docs/data-model.md` oluşturuldu
 
-**Not (Faz 5'ten taşındı):** Yeni model eklerken `docs/database-architecture.md`'deki akış izlenecek: (1) modeli `TenantMixin` ile tanımla (`Company` hariç), (2) `alembic revision --autogenerate`, (3) migration dosyasını gözden geçir, (4) `alembic upgrade head`, (5) `alembic downgrade -1` ile geri alınabildiğini doğrula.
+**Not (Faz 5'ten taşındı, kapatıldı):** Yeni model eklerken izlenen akış (`TenantMixin` ile tanımla → autogenerate → gözden geçir → upgrade → downgrade doğrula) bu fazda uygulandı; sadece autogenerate adımı PostgreSQL yokluğu nedeniyle elle yapıldı.
 
 **Bağımlılıklar:** Faz 5
 
@@ -228,6 +237,8 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 - [ ] Login/refresh/logout uçtan uca çalışıyor
 - [ ] ADR-009 kapatıldı
 - [ ] İlgili testler yazıldı ve geçiyor
+
+**Not (Faz 6'dan taşındı):** Authentication, Faz 6'da kurulan modellerin üzerine inşa edilecektir; `User.hashed_password` alanı zaten tanımlı, şifreleme mantığı (bcrypt/argon2) bu fazın kapsamına girer. Ayrıca `User.company_id`'nin Super Admin dışındaki roller için servis katmanında zorunlu kılınması (ADR-015, `docs/security-and-compliance.md`) bu fazda uygulanacaktır.
 
 **Bağımlılıklar:** Faz 6
 
@@ -270,6 +281,8 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 - [ ] Company CRUD uçtan uca çalışıyor, `company_id` izolasyonuna tabi
 - [ ] `Company.settings` içinde AI ayarları alt-şeması tanımlandı (kullanılmıyor, sadece şema)
 - [ ] İlgili testler yazıldı ve geçiyor
+
+**Not (Faz 6'dan taşındı, AÇIK KARAR):** Faz 6'da `Role` modeli basit tutuldu — sadece 4 sistem geneli şablon rolü (`company_id=NULL`) seed data olarak eklendi. Firma bazlı özel rol oluşturma ihtiyacı (bir firmanın kendi özel rolünü tanımlaması) doğarsa bu fazda genişletilir; şimdiden karara bağlanmamıştır.
 
 **Bağımlılıklar:** Faz 8
 

@@ -9,6 +9,7 @@ Platform çok kiracılıdır (multi-tenant); bir firmanın (tenant) verisinin ba
 - `Company` tablosu hariç her tablo `company_id` foreign key taşır (bkz. ADR-008, `docs/coding-standards.md`).
 - İzolasyonun uygulama katmanında mı, PostgreSQL Row Level Security (RLS) ile mi, yoksa her ikisiyle savunma-derinliği olarak mı sağlanacağı **AÇIK KARAR** — Faz 8'de netleştirilecek.
 - Tenant izolasyonunu değiştiren her kod değişikliği, bir tenant'ın diğerinin verisine erişemediğini kanıtlayan integration testle gelir.
+- **İstisna — `User.company_id`:** `User` modelinde `company_id` alanı `nullable=True`'dur (bkz. ADR-015, Faz 6). Bu, sadece `role.name == "super_admin"` olan kullanıcılar için geçerli kasıtlı bir istisnadır. Super Admin dışındaki hiçbir rol için `company_id` boş bırakılamaz; bu kural veritabanı constraint'i ile değil, **Faz 7'de servis katmanında** doğrulanacaktır.
 
 ## Secrets Yönetimi
 

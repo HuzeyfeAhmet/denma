@@ -147,3 +147,23 @@ Yeni bir mimari karar gerektiğinde buraya yeni bir ADR eklenir, numaralandırma
 **Decision:** `uv` kullanılacak. Gerekçe: hızlı (Rust tabanlı resolver), modern, `pyproject.toml` tabanlı, tek araçla hem sanal ortam hem bağımlılık kilitleme hem script çalıştırma (`uv run`) sağlıyor.
 
 **Consequences:** `apps/backend/pyproject.toml` `uv` ile yönetilir; bağımlılık kurulumu `uv sync`, script/test çalıştırma `uv run <komut>` ile yapılır. `docker/backend/Dockerfile` build stage'i `uv sync` kullanacak şekilde güncellenmiştir (bkz. `docs/backend-architecture.md`). Bu karar ile Poetry/pip-tools seçenekleri kapatılmıştır; AÇIK KARAR etiketi kaldırılmıştır.
+
+---
+
+## ADR-015: User.company_id İstisnası
+
+**Context:** Proje tanımına göre Super Admin "tüm firmaları yönetebilir" — yani herhangi bir tek firmaya (`company_id`) bağlı olmaması gerekir. Ancak `TenantMixin` (bkz. ADR ve `docs/database-architecture.md`), `company_id`'yi `nullable=False` yapan genel bir kural dayatıyor. `User` modeli bu ikisi arasında kalıyor.
+
+**Decision:** `User.company_id` alanı, `TenantMixin`'in genel kuralından **kasıtlı, dokümante edilmiş bir sapma** olarak `nullable=True` şeklinde `User` modelinde override edilir (mixin'in kendisi `nullable=False` tanımlamaya devam eder; sadece `User` sınıfı kendi `company_id` kolonunu `nullable=True` olarak yeniden tanımlar). Sadece `role.name == "super_admin"` olan kullanıcılarda `company_id` boş bırakılabilir.
+
+**Consequences:** Bu esneklik veritabanı seviyesinde bir constraint ile kısıtlanmamıştır — yani veritabanı, `super_admin` olmayan bir kullanıcının `company_id`'sinin dolu olmasını teknik olarak zorlamaz. Bu kuralın uygulanması **Faz 7'de servis katmanı validasyonuna** bırakılmıştır (bkz. `docs/security-and-compliance.md`: "Super Admin dışındaki hiçbir rol için `company_id` boş bırakılamaz; bu Faz 7'de servis katmanında doğrulanacaktır"). Bu, `CLAUDE.md`'deki "kırmızı çizgi" kuralını (tenant izolasyonu) zayıflatmaz çünkü sorgu/endpoint seviyesindeki `company_id` filtresi zorunluluğu farklı bir katmanda (Faz 8, Tenant İzolasyon Katmanı) zaten ele alınmıştır; bu ADR sadece "kimin `company_id`'si boş olabilir" sorusuna cevap verir.
+
+---
+
+## ADR-016: Permission Modeli — JSONB mi, İlişkisel mi?
+
+**Context:** Proje tanımında rol bazlı yetkiler (çalışan ekleme, ürün yönetimi, stok yönetimi vb.) listelenmiş, ancak ayrı bir `permissions` tablosu + `role_permissions` ara tablosu gerekip gerekmediği net değildi.
+
+**Decision:** Bu aşamada **basit tutulacak**: ayrı bir ilişkisel `Permission` tablosu yerine, `Role` modeline bir `permissions` (JSONB array, örn. `["order.create", "order.read", "stock.manage"]`) alanı eklenir. Ayrı bir `Permission` modeli/tablosu bu fazda **oluşturulmamıştır**.
+
+**Consequences / AÇIK KARAR:** Proje bu aşamada sabit, küçük bir yetki seti kullanıyor (4 kullanıcı tipi: Super Admin, Firma Admini, Operatör, Teslimatçı); tam ilişkisel bir yetki modelinin getireceği karmaşıklık (ayrı tablo, ara tablo, migration yükü) şimdilik gereksizdir. JSONB alan basit, sorgulanabilir (PostgreSQL JSONB operatörleriyle) ve yeterlidir. İleride (Faz 9 sonrası) daha granüler/dinamik, firma bazlı özelleştirilebilir yetkilendirme ihtiyacı doğarsa, bu JSONB alan bir migration ile ilişkisel `Permission` + `role_permissions` modeline geçirilebilir — bu geçiş **AÇIK KARAR** olarak işaretlenmiştir, şimdiden karara bağlanmamıştır.

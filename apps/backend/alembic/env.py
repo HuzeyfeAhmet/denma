@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from alembic import context
 
+import src.models  # noqa: F401 - autogenerate icin tum modeller Base.metadata'ya kaydolsun
 from src.core.base_model import Base
 from src.core.database import build_database_url
 
