@@ -73,3 +73,34 @@ async def register_company(
 
 def auth_headers(token: str) -> dict:
     return {"Authorization": f"Bearer {token}"}
+
+
+async def create_super_admin_and_token(email_suffix: str) -> str:
+    """Gercek DB'ye dogrudan bir super_admin User ekler (henuz bunun icin bir
+    API akisi yok) ve gecerli bir access token uretir. Testlerde super_admin
+    davranisini kanitlamak icin kullanilir."""
+    from sqlalchemy import select
+
+    from src.core.database import SessionLocal
+    from src.core.roles import RoleName
+    from src.core.security import create_access_token, hash_password
+    from src.models.role import Role
+    from src.models.user import User
+
+    async with SessionLocal() as session:
+        result = await session.execute(select(Role).where(Role.name == RoleName.SUPER_ADMIN))
+        super_admin_role = result.scalar_one()
+
+        user = User(
+            company_id=None,
+            email=f"super-{email_suffix}@example.com",
+            hashed_password=hash_password("sifre1234"),
+            full_name="Super Admin Test",
+            role_id=super_admin_role.id,
+        )
+        session.add(user)
+        await session.commit()
+        await session.refresh(user)
+        user_id = user.id
+
+    return create_access_token(user_id=user_id, company_id=None, role=RoleName.SUPER_ADMIN)

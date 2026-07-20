@@ -39,3 +39,18 @@ class TenantMixin:
         nullable=False,
         index=True,
     )
+
+
+class TenantScopedBase(Base, TenantMixin):
+    """Base + TenantMixin'in tek bir sinifta birlestirilmis hali.
+
+    core/tenant.py::apply_tenant_scope, `ModelT` TypeVar'ini `Base`'e degil
+    bu sinifa baglar — boylece `apply_tenant_scope(stmt, Company, ...)` gibi
+    company_id'si olmayan bir modelle yanlis cagri, testte/runtime'da
+    `TypeError` ile degil, DAHA ERKEN, statik tip kontrolunde (mypy/pyright)
+    yakalanir. Faz 10'dan itibaren tum tenant-scoped modeller (Company haric)
+    `(Base, TenantMixin)` yerine bu sinifi miras alir — bkz.
+    docs/multi-tenant-architecture.md.
+    """
+
+    __abstract__ = True

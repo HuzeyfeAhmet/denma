@@ -7,13 +7,13 @@ from sqlalchemy import ForeignKey, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from src.core.base_model import Base, TenantMixin
+from src.core.base_model import TenantScopedBase
 
 if TYPE_CHECKING:
     from src.models.user import User
 
 
-class Role(Base, TenantMixin):
+class Role(TenantScopedBase):
     """Sistem geneli sablon roller (super_admin, firma_admini, operator,
     teslimatci) `company_id=NULL` ile tanimlanir (bkz. migration seed data,
     docs/data-model.md). Firma bazli ozel rol ihtiyaci dogarsa Faz 9'da
@@ -35,7 +35,7 @@ class Role(Base, TenantMixin):
     description: Mapped[str | None] = mapped_column(String, nullable=True)
     # Ayri bir Permission tablosu yerine JSONB liste — bkz.
     # docs/architecture-decisions.md "Permission Modeli - JSONB mi, Iliskisel mi?"
-    permissions: Mapped[list] = mapped_column(
+    permissions: Mapped[list[str]] = mapped_column(
         JSONB, nullable=False, default=list, server_default="[]"
     )
 

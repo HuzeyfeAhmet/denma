@@ -48,9 +48,15 @@ class CompanySettings(BaseModel):
 
 Bu, bir firma_admini'nin **yetki yükseltmesini (privilege escalation)** önleyen kritik bir güvenlik kontrolüdür: bu kısıt olmasaydı, kötü niyetli veya hatalı bir istekle bir firma_admini kendi firmasında sınırsız sayıda "firma_admini" veya (daha kötüsü) "super_admin" kullanıcı oluşturabilirdi. `super_admin` rolündeki kullanıcılar bu kısıta tabi değildir (`_assert_role_assignable` içinde açık bir erken `return`).
 
+**İki ek koruma (ADR-020, kod incelemesi bulguları):**
+- **Admin'ler arası ele geçirme koruması:** `_assert_can_modify_peer`, bir `firma_admini`'nin kendisi dışında başka bir `firma_admini`/`super_admin` kaydını (rol veya `is_active` dahil) değiştirmesini engeller — aksi halde ikinci bir firma_admini, kurucu admin'i `operator`'e düşürüp firmayı tek başına ele geçirebilirdi.
+- **`super_admin`'in company_id=NULL "hayalet" kullanıcı oluşturması engellendi:** `super_admin`'in kendisi `ASSIGNABLE_ROLES_BY_ADMIN` kısıtına tabi olmadığı için `POST /employees`'i çağırabiliyordu, ama `current_user.company_id` (super_admin için `None`) yeni kullanıcıya doğrudan atandığında `company_id=NULL` + `operator`/`teslimatci` rollü, hiçbir tenant'ta görünmeyen bozuk bir kayıt oluşuyordu. `create_employee` artık `current_user.company_id is None` ise `400` ile reddediyor.
+
 ### `company_id` Her Zaman `current_user`'dan Gelir
 
 `POST /employees` request body'sinde `company_id` alanı **yoktur** (`EmployeeCreateRequest` şemasında bilerek tanımlanmamıştır). Yeni çalışanın `company_id`'si her zaman `current_user.company_id`'den atanır (`services/employee_service.py::create_employee`). Bu, `docs/multi-tenant-architecture.md`'deki "client input'a asla güvenme, tenant bilgisi her zaman kimlik doğrulanmış kullanıcıdan gelir" ilkesinin somut uygulamasıdır — aksi halde bir firma_admini, request body'ye başka bir `company_id` yazarak başka bir firmaya kullanıcı ekleyebilirdi (ciddi bir izolasyon ihlali).
+
+**Aynı email ile ikinci bir çalışan oluşturma denemesi** (`(company_id, email)` unique constraint ihlali), artık `IntegrityError`'ın sızdığı bir `500` değil, anlamlı bir `409 Conflict` ("Bu e-posta adresi zaten kayitli.") döner (ADR-020).
 
 ### `GET /employees`, `GET/PATCH /employees/{id}`
 

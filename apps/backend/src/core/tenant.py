@@ -1,5 +1,5 @@
 # Bu dosya CLAUDE.md'deki "Multi-Tenant Guvenlik Kurali"nin uygulama
-# katmanidir. Faz 9'dan itibaren yazilacak her repository/servis
+# katmanidir. Faz 8'den itibaren yazilacak her repository/servis
 # fonksiyonu, ham SQLAlchemy company_id filtresi yazmak yerine bu
 # moduldeki yardimcilari KULLANMAK ZORUNDADIR.
 from __future__ import annotations
@@ -9,10 +9,15 @@ from typing import Any, TypeVar
 from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.core.base_model import Base, TenantMixin
+from src.core.base_model import Base, TenantMixin, TenantScopedBase
 from src.models.user import User
 
-ModelT = TypeVar("ModelT", bound=Base)
+# TenantScopedBase'e (Base+TenantMixin birlesimi) baglanir, sadece Base'e degil.
+# Boylece apply_tenant_scope(stmt, Company, ...) gibi company_id'si olmayan
+# bir modelle yanlis cagri, runtime'daki TypeError'dan ONCE, statik tip
+# kontrolunde (mypy/pyright) yakalanir (review bulgusu — bkz.
+# docs/multi-tenant-architecture.md).
+ModelT = TypeVar("ModelT", bound=TenantScopedBase)
 
 
 def apply_tenant_scope(
@@ -46,7 +51,7 @@ def apply_tenant_scope(
 
 
 class TenantAwareRepository:
-    """Faz 9'dan itibaren yazilacak repository'lerin miras alacagi taban sinif.
+    """Faz 8'den itibaren yazilacak repository'lerin miras alacagi taban sinif.
 
     `get_by_id`/`list_all` gibi ortak metodlar otomatik olarak
     `apply_tenant_scope` kullanir; boylece "her repository kendi filtresini

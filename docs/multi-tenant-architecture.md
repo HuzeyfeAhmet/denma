@@ -76,3 +76,12 @@ Yeni bir izin anahtarı gerektiğinde, önce ilgili rolün `permissions` JSONB a
 ## Faz 9'a Not
 
 Her yeni endpoint yazılırken önce bu dosyadaki şablon kontrol edilecek; `apply_tenant_scope` kullanmayan bir sorgu code review'da reddedilir. Bu, `CLAUDE.md`'deki "Uygulama Katmanı Zorunluluğu" maddesiyle desteklenir.
+
+## Enforcement Sertleştirmesi (ADR-020)
+
+Faz 9 sonrası yapılan bir kod incelemesi, `apply_tenant_scope`'un "convention" ile (yani sadece geliştiricinin onu çağırmayı hatırlamasıyla) uygulanmasının tek başına yeterli bir güvence olmadığını ortaya çıkardı. İki ek katman eklendi:
+
+1. **Statik tip güvencesi — `TenantScopedBase`:** `core/base_model.py`'deki `TenantScopedBase(Base, TenantMixin)`, `apply_tenant_scope`'un `ModelT` TypeVar'ının bağlandığı tiptir (`Base` değil). `User`, `Role` gibi tüm tenant-scoped modeller artık `(Base, TenantMixin)` yerine `TenantScopedBase`'i miras alır. Sonuç: `apply_tenant_scope(stmt, Company, ...)` gibi yanlış bir çağrı — `Company`'nin `company_id`'si olmadığı için — artık runtime'da bir `TypeError` beklemek yerine, **statik tip kontrolünde (mypy/pyright)** yakalanabilir hale gelir. Runtime `TypeError` kontrolü savunma-derinliği olarak hâlâ yerinde durur.
+2. **CI reflection testi:** `apps/backend/tests/test_tenant.py::test_every_concrete_model_except_company_inherits_tenant_mixin`, `Base.registry.mappers` üzerinde gezinip `Company` dışındaki her concrete model'in `TenantMixin`'den türediğini doğrular. Yeni bir model eklenip `TenantScopedBase`/`TenantMixin` unutulursa, bu test **her `pytest` çalıştırmasında** kırmızı yanar — kural artık sadece bir yorum satırı değil, otomatik doğrulanan bir invaryanttır.
+
+**Bilinçli olarak yapılmayan bir sertleştirme:** SQLAlchemy `do_orm_execute` event listener ile session seviyesinde "her `TenantMixin` sorgusu `company_id` filtresi içermek zorunda" kuralını runtime'da global olarak dayatmak değerlendirildi ama bu turda uygulanmadı — mimari karmaşıklığı ve login öncesi (`Company`/`Role` sorguları gibi) meşru filtresiz sorguları yanlışlıkla kırma riski, mevcut kazanca göre orantısız bulundu. İleride ihtiyaç doğarsa ayrı bir AÇIK KARAR olarak ele alınabilir.

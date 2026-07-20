@@ -43,6 +43,35 @@ class Settings(BaseSettings):
     jwt_refresh_token_expire_days: int = 7
 
 
+# Bu placeholder degerler production'da KESINLIKLE kullanilmamalidir (bkz.
+# CLAUDE.md 4.7 "Varsayilan/placeholder secrets'i commit etme"). Gercek deger
+# .env uzerinden gelmiyorsa (orn. .env dosyasi deploy edilmemis), uygulama
+# sessizce bu degerlerle ayaga kalkip kimligi tahmin edilebilir bir secret'la
+# calisirdi — bu yuzden production'da bu durum boot'ta sert bir hata olarak
+# yukseltilir (review bulgusu, bkz. docs/security-and-compliance.md).
+_DEFAULT_SECRET_FIELDS = {
+    "jwt_secret_key": "changeme-dev-only-secret-key-min-32-bytes-long",
+    "postgres_password": "changeme",
+}
+
+
+def _validate_production_secrets(settings: Settings) -> None:
+    if settings.app_env != "production":
+        return
+
+    leaked_defaults = [
+        field for field, default in _DEFAULT_SECRET_FIELDS.items() if getattr(settings, field) == default
+    ]
+    if leaked_defaults:
+        raise RuntimeError(
+            "Production ortaminda varsayilan/placeholder secret degerleri kullanilamaz: "
+            f"{', '.join(leaked_defaults)}. Bu alanlari .env uzerinden gercek degerlerle "
+            "doldurun (bkz. docs/security-and-compliance.md)."
+        )
+
+
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    settings = Settings()
+    _validate_production_secrets(settings)
+    return settings

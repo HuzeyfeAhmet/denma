@@ -47,6 +47,16 @@ class ConflictError(AppException):
     error_code = "CONFLICT"
 
 
+class ConfigurationError(AppException):
+    """Beklenen bir sunucu/ortam yapilandirmasi eksik (orn. seed data
+    uygulanmamis). Kullanici hatasi degildir (500), ama genel
+    'unhandled_exception' ile ayni torbaya dusmemesi icin ayri bir tur
+    ve error_code tasir — loglarda/izlemede ayirt edilebilsin diye."""
+
+    status_code = 500
+    error_code = "CONFIGURATION_ERROR"
+
+
 def _error_response(
     status_code: int, code: str, message: str, details: dict | None = None
 ) -> JSONResponse:

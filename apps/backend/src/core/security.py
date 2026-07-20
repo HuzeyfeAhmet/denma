@@ -5,10 +5,13 @@ from typing import Any, Literal
 from uuid import UUID
 
 import jwt
+import structlog
 from argon2 import PasswordHasher
-from argon2.exceptions import VerifyMismatchError
+from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 
 from src.core.config import get_settings
+
+logger = structlog.get_logger(__name__)
 
 # ADR "Sifre Hashleme - argon2id": bcrypt yerine argon2id kullanilir
 # (GPU/ASIC saldirilarina karsi daha dirençli kabul edilir).
@@ -23,6 +26,14 @@ def verify_password(plain: str, hashed: str) -> bool:
     try:
         return _password_hasher.verify(hashed, plain)
     except VerifyMismatchError:
+        # Normal "yanlis sifre" durumu — loglanmaz, sadece basarisiz sayilir.
+        return False
+    except (InvalidHashError, VerificationError) as exc:
+        # Veritabanindaki hash bozuk/parse edilemiyor — bu normal bir yanlis
+        # sifre denemesinden farklidir (veri bütünlüğü sorunu), bu yuzden
+        # ayirt edilebilir sekilde loglanir. Guvenlik acisindan yine de
+        # "basarisiz" (False) donulur — hatali kapanmaz (fail closed).
+        logger.error("password_hash_verification_failed", error=str(exc))
         return False
 
 

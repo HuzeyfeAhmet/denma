@@ -11,6 +11,7 @@ from sqlalchemy.orm import selectinload
 
 from src.core.database import get_db
 from src.core.exceptions import ForbiddenError, UnauthorizedError
+from src.core.roles import RoleName
 from src.core.security import InvalidTokenError, decode_token
 from src.models.user import User
 
@@ -34,14 +35,28 @@ async def get_current_user(
     except InvalidTokenError as exc:
         raise UnauthorizedError("Gecersiz veya suresi dolmus token.") from exc
 
-    user_id = uuid.UUID(payload["sub"])
+    try:
+        user_id = uuid.UUID(payload["sub"])
+    except (KeyError, ValueError, TypeError) as exc:
+        # Imzasi/suresi gecerli ama 'sub' alani eksik/bozuk bir token — bu bir
+        # sunucu hatasi degil, gecersiz kimlik dogrulama bilgisidir (401).
+        raise UnauthorizedError("Gecersiz token icerigi.") from exc
+
     result = await db.execute(
-        select(User).options(selectinload(User.role)).where(User.id == user_id)
+        select(User)
+        .options(selectinload(User.role), selectinload(User.company))
+        .where(User.id == user_id)
     )
     user = result.scalar_one_or_none()
 
     if user is None or not user.is_active:
         raise UnauthorizedError("Kullanici bulunamadi veya aktif degil.")
+
+    # Firma pasiflestirilmisse (Company.is_active=False), o firmanin
+    # kullanicilari mevcut access token'lariyla bile islem yapamaz (review
+    # bulgusu). company_id NULL ise (super_admin) bu kontrol atlanir.
+    if user.company_id is not None and (user.company is None or not user.company.is_active):
+        raise UnauthorizedError("Firma pasif durumda.")
 
     return user
 
@@ -59,7 +74,7 @@ def require_permission(permission: str) -> Callable[..., Coroutine[Any, Any, Use
         if current_user.role is None:
             raise ForbiddenError("Kullanicinin bir rolu tanimli degil.")
 
-        if current_user.role.name == "super_admin":
+        if current_user.role.name == RoleName.SUPER_ADMIN:
             return current_user
 
         if permission in (current_user.role.permissions or []):

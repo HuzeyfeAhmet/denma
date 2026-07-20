@@ -8,7 +8,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from src.core.exceptions import UnauthorizedError
+from src.core.exceptions import ConfigurationError, UnauthorizedError
+from src.core.roles import RoleName
 from src.core.security import (
     InvalidTokenError,
     create_access_token,
@@ -62,6 +63,15 @@ def _issue_tokens(user: User, *, role_name: str) -> TokenResponse:
     return TokenResponse(access_token=access_token, refresh_token=refresh_token)
 
 
+def _assert_company_is_active(user: User) -> None:
+    """Company.is_active=False olan bir firmanin kullanicilari giris
+    yapamaz/oturumu yenileyemez (review bulgusu). company_id NULL ise
+    (super_admin) bu kontrol atlanir — super_admin herhangi bir firmaya
+    bagli degildir."""
+    if user.company_id is not None and (user.company is None or not user.company.is_active):
+        raise UnauthorizedError(_INVALID_CREDENTIALS_MESSAGE)
+
+
 async def register_company(db: AsyncSession, payload: RegisterCompanyRequest) -> TokenResponse:
     async with db.begin():
         slug = await _generate_unique_slug(db, payload.company_name)
@@ -70,10 +80,15 @@ async def register_company(db: AsyncSession, payload: RegisterCompanyRequest) ->
         db.add(company)
         await db.flush()
 
-        role_result = await db.execute(select(Role).where(Role.name == "firma_admini"))
+        # Roller sistem geneli sablonlardir (company_id IS NULL, bkz. Faz 6 seed
+        # data) — bu filtre olmadan ileride ayni isimde firma-bazli bir rol
+        # eklenirse scalar_one_or_none() MultipleResultsFound ile patlardi.
+        role_result = await db.execute(
+            select(Role).where(Role.name == RoleName.FIRMA_ADMINI, Role.company_id.is_(None))
+        )
         firma_admini_role = role_result.scalar_one_or_none()
         if firma_admini_role is None:
-            raise RuntimeError(
+            raise ConfigurationError(
                 "'firma_admini' rolu bulunamadi; Faz 6 seed data migration'i uygulanmis mi?"
             )
 
@@ -96,7 +111,7 @@ async def register_company(db: AsyncSession, payload: RegisterCompanyRequest) ->
 async def login(
     db: AsyncSession, *, company_slug: str | None, email: str, password: str
 ) -> TokenResponse:
-    stmt = select(User).options(selectinload(User.role))
+    stmt = select(User).options(selectinload(User.role), selectinload(User.company))
 
     if company_slug is None:
         # ADR-015'in servis katmani karsiligi: Super Admin kapsami, company_id IS NULL.
@@ -116,6 +131,9 @@ async def login(
     if user is None or not user.is_active or not verify_password(password, user.hashed_password):
         raise UnauthorizedError(_INVALID_CREDENTIALS_MESSAGE)
 
+    # Firma pasiflestirilmisse (Company.is_active=False) calisanlari giris yapamaz.
+    _assert_company_is_active(user)
+
     user.last_login_at = datetime.now(timezone.utc)
     await db.commit()
 
@@ -130,12 +148,16 @@ async def refresh_tokens(db: AsyncSession, refresh_token: str) -> TokenResponse:
 
     user_id = uuid.UUID(payload["sub"])
     result = await db.execute(
-        select(User).options(selectinload(User.role)).where(User.id == user_id)
+        select(User)
+        .options(selectinload(User.role), selectinload(User.company))
+        .where(User.id == user_id)
     )
     user = result.scalar_one_or_none()
 
     if user is None or not user.is_active:
         raise UnauthorizedError("Kullanici bulunamadi veya aktif degil.")
+
+    _assert_company_is_active(user)
 
     # Rotating refresh token: yeni access + yeni refresh donulur; eski refresh
     # token stateless mimari geregi (bkz. core/security.py) yine de gecerli kalir.

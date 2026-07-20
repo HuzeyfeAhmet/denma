@@ -7,16 +7,18 @@ Platform çok kiracılıdır (multi-tenant); bir firmanın (tenant) verisinin ba
 > **Kırmızı çizgi:** Hiçbir sorgu, endpoint veya servis fonksiyonu `company_id` filtresi olmadan veri döndürmeyecek. Bu kural test edilmeden bir faz tamamlanmış sayılmaz. (bkz. `CLAUDE.md` 4.6)
 
 - `Company` tablosu hariç her tablo `company_id` foreign key taşır (bkz. ADR-008, `docs/coding-standards.md`).
-- İzolasyonun uygulama katmanında mı, PostgreSQL Row Level Security (RLS) ile mi, yoksa her ikisiyle savunma-derinliği olarak mı sağlanacağı **AÇIK KARAR** — Faz 8'de netleştirilecek.
-- Tenant izolasyonunu değiştiren her kod değişikliği, bir tenant'ın diğerinin verisine erişemediğini kanıtlayan integration testle gelir.
-- **İstisna — `User.company_id`:** `User` modelinde `company_id` alanı `nullable=True`'dur (bkz. ADR-015, Faz 6). Bu, sadece `role.name == "super_admin"` olan kullanıcılar için geçerli kasıtlı bir istisnadır. Super Admin dışındaki hiçbir rol için `company_id` boş bırakılamaz; bu kural veritabanı constraint'i ile değil, **Faz 7'de servis katmanında** doğrulanacaktır.
+- İzolasyon **uygulama katmanında** sağlanır (`core/tenant.py::apply_tenant_scope`, `TenantScopedBase`) — PostgreSQL Row Level Security (RLS) kullanılmamıştır; bu karar Faz 8'de kapatılmıştır (bkz. ADR-008, ADR-020).
+- Tenant izolasyonunu değiştiren her kod değişikliği, bir tenant'ın diğerinin verisine erişemediğini kanıtlayan integration testle gelir. Ayrıca `tests/test_tenant.py`'deki CI reflection testi, `Company` hariç her modelin `TenantMixin`'den türediğini her test çalıştırmasında otomatik doğrular (ADR-020).
+- **İstisna — `User.company_id`:** `User` modelinde `company_id` alanı `nullable=True`'dur (bkz. ADR-015, Faz 6). Bu, sadece `role.name == "super_admin"` olan kullanıcılar için geçerli kasıtlı bir istisnadır. Super Admin dışındaki hiçbir rol için `company_id` boş bırakılamaz; bu kural veritabanı constraint'i ile değil, oluşturma akışlarının (register_company, create_employee) her zaman `current_user.company_id` kullanmasıyla **yapısal olarak** sağlanır. `employee_service.create_employee`, `current_user.company_id is None` (yani aktör bir super_admin) ise `400` ile reddeder — bu, super_admin'in `company_id=NULL` + firma_admini-olmayan rollü "hayalet" kullanıcı oluşturmasını önler (ADR-020).
+- **`Company.is_active=False` enforcement:** Pasifleştirilen bir firmanın kullanıcıları hem yeni girişte (`auth_service.login`) hem devam eden oturumlarda (`core/dependencies.get_current_user` — mevcut, süresi dolmamış access token'lar dahil) reddedilir (ADR-020).
+- **Admin'ler arası ele geçirme (lateral takeover) koruması:** Bir `firma_admini`, kendisi dışında başka bir `firma_admini`/`super_admin` kaydını (rol veya aktiflik durumu dahil) değiştiremez (`employee_service._assert_can_modify_peer`, ADR-020). `super_admin` bu kısıta tabi değildir.
 
 ## Secrets Yönetimi
 
 - `.env` dosyaları asla git'e commit edilmez; `.gitignore` bu dosyaları kapsar.
 - `.env.example` her zaman güncel tutulur ve **gerçek değer içermez** (placeholder değerler kullanılır: `DATABASE_URL=postgresql://user:password@localhost:5432/dbname`).
 - Prod ortamda secrets için bir vault/secret manager (örn. HashiCorp Vault, AWS Secrets Manager, Doppler) kullanımı **AÇIK KARAR** — Faz 29'da (Production Hazırlığı) netleştirilecek.
-- Varsayılan/placeholder secret değerlerinin production'a taşınması yasaktır.
+- Varsayılan/placeholder secret değerlerinin production'a taşınması yasaktır. **Bu artık sadece bir kural değil, kod seviyesinde de zorlanır:** `core/config.py::get_settings()`, `app_env == "production"` iken `jwt_secret_key`/`postgres_password` hâlâ varsayılan placeholder değerlerse boot sırasında `RuntimeError` fırlatıp uygulamanın ayağa kalkmasını engeller (ADR-020, review bulgusu).
 
 ## KVKK — Çağrı Kaydı Notu
 
@@ -27,7 +29,7 @@ Platform çok kiracılıdır (multi-tenant); bir firmanın (tenant) verisinin ba
 
 ## Şifre ve Token Güvenliği
 
-- Şifreler **argon2id** ile hashlenir (bkz. ADR-018); düz metin şifre hiçbir yerde (log, veritabanı, önbellek) saklanmaz.
+- Şifreler **argon2id** ile hashlenir (bkz. ADR-018); düz metin şifre hiçbir yerde (log, veritabanı, önbellek) saklanmaz. `verify_password`, yanlış şifre (`VerifyMismatchError`) ile bozuk/parse edilemeyen bir hash (`InvalidHashError`/`VerificationError`) durumlarını ayırt eder: ikincisi ayrıca loglanır (veri bütünlüğü sorununa işaret eder) ama güvenlik açısından ikisi de `False` (fail closed) döner — 500 değil (ADR-020).
 - Şifre politikası (Faz 7): minimum 8 karakter, en az 1 rakam. **İleri iş notu:** daha gelişmiş politika (özel karakter zorunluluğu, bilinen sızıntı listesi kontrolü vb.) bu fazda uygulanmamıştır, ihtiyaç doğarsa ileride eklenecektir.
 - JWT access (15dk) + refresh (7 gün) token akışı kullanılır (bkz. ADR-019). İmzalama `HS256`, secret `.env`'deki `JWT_SECRET_KEY`'den.
 - **Refresh token'lar stateless'tir** — veritabanında saklanmaz, iptal/blacklist mekanizması bu fazda yoktur. Token iptali (örn. şifre değişikliğinde eski oturumları düşürmek) ihtiyacı doğarsa (Faz 9 civarı, kullanıcı yönetimi genişlerken) Redis tabanlı bir blacklist eklenecektir.

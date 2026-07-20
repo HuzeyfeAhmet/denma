@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from src.core.exceptions import UnauthorizedError
+from src.core.exceptions import ConfigurationError, UnauthorizedError
 from src.core.security import hash_password
 from src.schemas.auth import RegisterCompanyRequest
 from src.services import auth_service
@@ -52,11 +52,13 @@ class _FakeSession:
         return None
 
 
-def _make_user(*, company_id, email, password, role_name, is_active=True):
+def _make_user(*, company_id, email, password, role_name, is_active=True, company_is_active=True):
     role = SimpleNamespace(id=uuid.uuid4(), name=role_name)
+    company = SimpleNamespace(is_active=company_is_active) if company_id is not None else None
     return SimpleNamespace(
         id=uuid.uuid4(),
         company_id=company_id,
+        company=company,
         email=email,
         hashed_password=hash_password(password),
         is_active=is_active,
@@ -102,7 +104,7 @@ async def test_register_company_raises_when_firma_admini_role_missing():
         admin_full_name="Ahmet Yilmaz",
     )
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(ConfigurationError):
         await auth_service.register_company(db, payload)
 
 

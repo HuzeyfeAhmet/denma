@@ -6,6 +6,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
+from src.core.roles import RoleName
+
 # Sifre politikasi Faz 7'deki ile ayni (bkz. schemas/auth.py).
 _PASSWORD_MIN_LENGTH = 8
 
@@ -23,7 +25,7 @@ class EmployeeCreateRequest(BaseModel):
     password: str
     full_name: str = Field(min_length=1)
     phone: str | None = None
-    role_name: str
+    role_name: RoleName
 
     @field_validator("password")
     @classmethod
@@ -34,7 +36,7 @@ class EmployeeCreateRequest(BaseModel):
 class EmployeeUpdateRequest(BaseModel):
     full_name: str | None = None
     phone: str | None = None
-    role_name: str | None = None
+    role_name: RoleName | None = None
     is_active: bool | None = None
 
 
