@@ -155,23 +155,33 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 ## FAZ 5 — Veritabanı Altyapısı
 
-**Durum:** ⬜ Başlanmadı
+**Durum:** 🟨 Devam Ediyor (PostgreSQL bağlantı doğrulaması bekliyor — Docker'dan bağımsız, native PostgreSQL kurulumu gerekiyor)
 
 **Kapsam:**
-- SQLAlchemy 2.x async engine kurulumu, Alembic konfigürasyonu
-- Base model sınıfı (ortak alanlar: `id`, `created_at`, `updated_at`)
-- İlk boş migration'ın çalıştığının doğrulanması
+- SQLAlchemy 2.x async engine kurulumu (`core/database.py`), Alembic konfigürasyonu (`-t async` şablonu)
+- `core/base_model.py` — `Base` (id/created_at/updated_at) + `TenantMixin` (company_id, KIRMIZI ÇİZGİ'nin kod temeli)
+- `core/redis.py` — health-check için basit ping istemcisi
+- `GET /health` genişletmesi — `checks.database` ve `checks.redis`
+- İlk boş migration (`515ddc489b2d_initial_empty_migration.py`)
 
 **Kapsam Dışı:**
-- İş modelleri (Company, User, Order vb.)
+- İş modelleri (Company, User, Order vb.) — Faz 6
+- Authentication/JWT — Faz 7
+- Docker build/compose doğrulaması — Faz 15.5 checkpoint'i
 
 **Kabul Kriterleri:**
-- [ ] Alembic `upgrade`/`downgrade` çalışıyor
-- [ ] Base model sınıfı testlerle doğrulandı
-- [ ] İlgili testler yazıldı ve geçiyor
-- [ ] Migration downgrade test edildi
+- [x] `core/database.py` async engine + `get_db()` dependency içeriyor
+- [x] `core/base_model.py` içinde `Base` ve `TenantMixin` gereksinimleri karşılıyor, KIRMIZI ÇİZGİ yorumu eklendi
+- [x] Alembic kurulu, async `env.py` `Settings` üzerinden URL okuyor, ilk (boş) migration mevcut ve üretimi sırasında env.py'nin hatasız import edildiği kanıtlandı
+- [x] `GET /health` artık `checks.database` ve `checks.redis` döndürüyor (mock'larla test edildi: ok/degraded senaryoları)
+- [x] `core/redis.py` mevcut, `ping_redis()` health-check tarafından kullanılıyor
+- [x] 21/21 test (`uv run pytest -v`) geçti — `test_database.py`, `test_base_model.py`, `test_health_db_check.py` dahil
+- [ ] **Gerçek PostgreSQL'e karşı `alembic upgrade head` + `/health` canlı doğrulaması** — bu ortamda PostgreSQL kurulu olmadığı için yapılamadı (`ConnectionRefusedError` ile doğrulandı: sorun kodda değil, ortamda). Kullanıcının native PostgreSQL kurup (Docker Desktop'a gerek yok) bildirmesi bekleniyor.
+- [x] `docs/database-architecture.md` oluşturuldu
 
-**Not (Faz 4'ten taşındı):** `/health` endpoint'i bu fazda postgres/redis bağlantı kontrolü ile genişletilecektir.
+**Not (Faz 4'ten taşındı, kapatıldı):** `/health` endpoint'i bu fazda postgres/redis bağlantı kontrolü ile genişletildi.
+
+**Not — PostgreSQL bekleyişi Docker checkpoint stratejisinden farklıdır:** Faz 3'ten beri Docker doğrulaması bilinçli olarak Faz 15.5'e erteleniyor (Docker sadece paketleme katmanı). Ancak bu fazın kendisi PostgreSQL'e yapısal olarak bağımlı; bu yüzden bu tek kriter ayrı ve açıkça `🟨` işaretlenmiştir, checkpoint stratejisine dahil edilmemiştir.
 
 **Bağımlılıklar:** Faz 4
 
@@ -194,6 +204,8 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 - [ ] `User` modeli rol alanıyla birlikte oluşturuldu
 - [ ] İlgili testler yazıldı ve geçiyor
 - [ ] Migration geri alınabilir (downgrade test edildi)
+
+**Not (Faz 5'ten taşındı):** Yeni model eklerken `docs/database-architecture.md`'deki akış izlenecek: (1) modeli `TenantMixin` ile tanımla (`Company` hariç), (2) `alembic revision --autogenerate`, (3) migration dosyasını gözden geçir, (4) `alembic upgrade head`, (5) `alembic downgrade -1` ile geri alınabildiğini doğrula.
 
 **Bağımlılıklar:** Faz 5
 
@@ -395,6 +407,7 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 **Kabul Kriterleri:**
 - [ ] `docker compose up --build` Lubuntu ortamında hatasız ayağa kalkıyor
+- [ ] `GET /health` container içinde çağrıldığında `checks.database: "ok"` ve `checks.redis: "ok"` dönüyor (Faz 5'te genişletilen sözleşme; bu, Docker doğrulamasının ana test noktasıdır)
 - [ ] Multi-tenant izolasyon testi (bir firmanın verisine başka firmanın erişemediği) uçtan uca doğrulandı
 - [ ] Uçtan uca sipariş akışı (sipariş oluşturma → durum geçişleri → stok düşümü) doğrulandı
 - [ ] Bu checkpoint'e kadar `🟨` durumunda biriken fazlar ✅ Tamamlandı olarak güncellendi

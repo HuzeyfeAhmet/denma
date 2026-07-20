@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     postgres_host: str = "localhost"
     postgres_port: int = 5433
 
+    # Faz 5 - SQLAlchemy async engine pool ayarlari.
+    db_pool_size: int = 5
+    db_max_overflow: int = 10
+
     # Faz 5+ icin (cache/queue); ayni gerekce.
     redis_host: str = "localhost"
     redis_port: int = 6380
