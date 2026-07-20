@@ -36,6 +36,12 @@ class Settings(BaseSettings):
     redis_host: str = "localhost"
     redis_port: int = 6380
 
+    # Faz 7 - JWT (bkz. docs/architecture-decisions.md "JWT Token Tasarimi").
+    jwt_secret_key: str = "changeme-dev-only-secret-key-min-32-bytes-long"
+    jwt_algorithm: str = "HS256"
+    jwt_access_token_expire_minutes: int = 15
+    jwt_refresh_token_expire_days: int = 7
+
 
 @lru_cache
 def get_settings() -> Settings:

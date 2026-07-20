@@ -27,9 +27,13 @@ Platform çok kiracılıdır (multi-tenant); bir firmanın (tenant) verisinin ba
 
 ## Şifre ve Token Güvenliği
 
-- Şifreler bcrypt veya argon2 ile hashlenir; düz metin şifre hiçbir yerde (log, veritabanı, önbellek) saklanmaz.
-- JWT access + refresh token akışı kullanılır.
-- Access/refresh token ömür (expiry) süreleri ve refresh token rotasyon/iptal (revocation) stratejisi **AÇIK KARAR** — Faz 7'de (Authentication & Authorization) netleştirilecek.
+- Şifreler **argon2id** ile hashlenir (bkz. ADR-018); düz metin şifre hiçbir yerde (log, veritabanı, önbellek) saklanmaz.
+- Şifre politikası (Faz 7): minimum 8 karakter, en az 1 rakam. **İleri iş notu:** daha gelişmiş politika (özel karakter zorunluluğu, bilinen sızıntı listesi kontrolü vb.) bu fazda uygulanmamıştır, ihtiyaç doğarsa ileride eklenecektir.
+- JWT access (15dk) + refresh (7 gün) token akışı kullanılır (bkz. ADR-019). İmzalama `HS256`, secret `.env`'deki `JWT_SECRET_KEY`'den.
+- **Refresh token'lar stateless'tir** — veritabanında saklanmaz, iptal/blacklist mekanizması bu fazda yoktur. Token iptali (örn. şifre değişikliğinde eski oturumları düşürmek) ihtiyacı doğarsa (Faz 9 civarı, kullanıcı yönetimi genişlerken) Redis tabanlı bir blacklist eklenecektir.
+- **Login brute-force koruması bu fazda yoktur.** Rate limiting/hesap kilitleme (Redis tabanlı, IP+email bazlı) **Faz 29 (Production Hazırlığı)** kapsamında eklenecektir — bu, prod'a çıkmadan önce mutlaka kapatılması gereken bir açıktır.
+- **Şifre sıfırlama (forgot password) akışı** plana henüz dahil değildir; gerekirse ileride ayrı bir faz/alt görev olarak eklenecektir (bkz. `docs/phase-plan.md` Faz 7 notu).
+- Login user enumeration'a karşı korumalıdır: "kullanıcı yok", "şifre yanlış", "firma yok" durumlarının hepsi aynı genel `401 Gecersiz kimlik bilgileri` hatasını döner; hangi durumun gerçekleştiği saldırgana sızdırılmaz.
 
 ## PII (Kişisel Veri) Alanları — Ön Liste
 

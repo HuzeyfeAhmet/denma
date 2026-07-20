@@ -23,6 +23,9 @@ class Company(Base):
     __tablename__ = "companies"
 
     name: Mapped[str] = mapped_column(String, nullable=False)
+    # URL-uyumlu, global unique kimlik; login sirasinda firma kapsamlamasi icin
+    # kullanilir (bkz. ADR "Company.slug ve Login Kapsamlama", Faz 7).
+    slug: Mapped[str] = mapped_column(String, nullable=False, unique=True, index=True)
     settings: Mapped[dict] = mapped_column(
         JSONB, nullable=False, default=dict, server_default="{}"
     )

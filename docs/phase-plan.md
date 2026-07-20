@@ -220,25 +220,39 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 ---
 
-## FAZ 7 — Authentication & Authorization
+## FAZ 7 — Authentication
 
-**Durum:** ⬜ Başlanmadı
+**Durum:** 🟨 Devam Ediyor (PostgreSQL bağlantı doğrulaması bekliyor — kod/test tarafı tam)
 
 **Kapsam:**
-- JWT access + refresh token akışı, login/logout/refresh endpoint'leri
-- bcrypt/argon2 ile şifre hashleme
-- Rol bazlı yetkilendirme (RBAC) dependency'leri
-- ADR-009'daki AÇIK KARAR'ın (token expiry süreleri, revocation stratejisi) kapatılması
+- `Company.slug` alanı (yeni migration, ADR-017) — login kapsamlama için
+- `core/security.py` — argon2id şifre hashleme (ADR-018), JWT üretim/doğrulama (ADR-019)
+- `schemas/auth.py`, `services/auth_service.py`, `api/auth.py` — `POST /auth/register-company`, `POST /auth/login`, `POST /auth/refresh`
+- `core/dependencies.py` — `get_current_user()` (henüz hiçbir endpoint tarafından kullanılmıyor)
+- `docs/auth-flow.md`
 
 **Kapsam Dışı:**
-- Tenant izolasyon detayları (Faz 8)
+- Rol bazlı yetkilendirme / RBAC (Faz 8'in konusu — bu fazda sadece *kimlik doğrulama* var, *yetkilendirme* yok)
+- `logout` endpoint'i (refresh token'lar stateless olduğu için sunucu tarafında "logout" işlemi bu fazda anlamlı değil; istemci token'ı silerek çıkış yapar)
+- Şifre sıfırlama (forgot password) — **plana henüz dahil değil**, ihtiyaç doğarsa ileride ayrı bir faz/alt görev olarak eklenecek
+- Employee (çalışan) ekleme endpoint'i — Faz 9'un konusu (yetkilendirme gerektiriyor)
+- Rate limiting / brute-force koruması — Faz 29 (bkz. not)
 
 **Kabul Kriterleri:**
-- [ ] Login/refresh/logout uçtan uca çalışıyor
-- [ ] ADR-009 kapatıldı
-- [ ] İlgili testler yazıldı ve geçiyor
+- [x] `Company.slug` alanı eklendi, migration mevcut (elle yazıldı — bkz. not)
+- [x] `core/security.py` argon2id ile şifre hash'liyor (`test_security.py` ile doğrulandı)
+- [x] JWT access (15dk) ve refresh (7 gün) token üretimi/doğrulaması çalışıyor (`test_jwt.py`: üretim, süre dolumu, yanlış `type` reddi, imza bozulması reddi)
+- [x] `POST /auth/register-company` tek transaction içinde Company+User oluşturuyor, token döndürüyor (kod yolu gerçek TestClient ile doğrulandı, DB adımında beklenen `ConnectionRefusedError`)
+- [x] `POST /auth/login` hem firma kullanıcıları hem super_admin için doğru kapsamlama yapıyor, tek tip `401` hatası (user enumeration'a kapalı)
+- [x] `POST /auth/refresh` rotating refresh token ile çalışıyor
+- [x] `get_current_user()` dependency'si mevcut (henüz hiçbir endpoint kullanmıyor)
+- [x] 4 test dosyası (`test_security.py`, `test_jwt.py`, `test_auth_service.py`, `test_auth_api.py`) mevcut, 62/62 test (`uv run pytest -v`) geçti
+- [ ] **PostgreSQL'e karşı canlı uçtan uca akış (curl ile register→login→refresh)** — bu ortamda PostgreSQL kurulu olmadığı için yapılamadı; kod yolu gerçek TestClient ile tetiklenip beklenen `ConnectionRefusedError`'a kadar doğrulandı (kod hatası değil, ortam eksikliği)
+- [x] `docs/auth-flow.md` oluşturuldu, ertelenen güvenlik konuları tek listede toplandı
 
-**Not (Faz 6'dan taşındı):** Authentication, Faz 6'da kurulan modellerin üzerine inşa edilecektir; `User.hashed_password` alanı zaten tanımlı, şifreleme mantığı (bcrypt/argon2) bu fazın kapsamına girer. Ayrıca `User.company_id`'nin Super Admin dışındaki roller için servis katmanında zorunlu kılınması (ADR-015, `docs/security-and-compliance.md`) bu fazda uygulanacaktır.
+**Not — kapsam netleştirmesi:** Bu fazın kapsamı, Faz 1'de ön-taslak olarak yazılmış "Authentication & Authorization" tanımından (RBAC + logout içeriyordu) farklılaşarak, gelen gerçek Faz 7 master promptuna göre "sadece Authentication" olarak netleşmiştir. RBAC Faz 8'e, logout kapsam dışına (stateless token mimarisi nedeniyle anlamsız) taşınmıştır.
+
+**Not (Faz 6'dan taşındı, kapatıldı):** `User.hashed_password` argon2id ile dolduruluyor; `User.company_id`'nin Super Admin dışındaki roller için servis katmanında zorunlu kılınması (ADR-015) `auth_service.register_company`/`login` içinde uygulandı.
 
 **Bağımlılıklar:** Faz 6
 
@@ -260,6 +274,8 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 - [ ] ADR-008 kapatıldı
 - [ ] Bir tenant'ın verisine başka tenant'ın erişemediği testlerle kanıtlandı (kırmızı çizgi testi — bkz. `CLAUDE.md` 4.6)
 - [ ] İlgili testler yazıldı ve geçiyor
+
+**Not (Faz 7'den taşındı):** Faz 7'de sadece kimlik doğrulama (authentication) kuruldu; `get_current_user()` dependency'si (`core/dependencies.py`) mevcut ama hiçbir endpoint henüz rol kontrolü yapmıyor (bkz. `docs/auth-flow.md` "Faz 8'e Not"). Bu faz, bu dependency'nin üzerine rol/izin kontrolünü ekleyecektir.
 
 **Bağımlılıklar:** Faz 7
 
@@ -739,6 +755,8 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 - [ ] Yük testi sonuçları belgelenmiş bir eşik değeri karşılıyor
 - [ ] Monitoring ve backup çalışır durumda
 - [ ] ADR-011 ve ADR-012'deki ilgili AÇIK KARAR'lar kapatıldı
+- [ ] **Login rate limiting / brute-force koruması eklendi** (Faz 7'den taşındı — Redis tabanlı, IP+email bazlı; prod'a çıkmadan önce zorunlu, bkz. `docs/auth-flow.md` "Ertelenen Güvenlik Konuları")
+- [ ] **Refresh token iptali/blacklist ihtiyacı gözden geçirildi** (Faz 7'den taşındı — mevcut durumda stateless, ihtiyaç varsa Redis tabanlı blacklist eklenir)
 
 **Bağımlılıklar:** Faz 1–28'in tamamı
 

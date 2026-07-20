@@ -92,7 +92,7 @@ Yeni bir mimari karar gerektiğinde buraya yeni bir ADR eklenir, numaralandırma
 
 **Decision:** JWT tabanlı authentication, access token + refresh token akışı. Şifreler bcrypt veya argon2 ile hashlenecek.
 
-**Consequences / AÇIK KARAR:** Access/refresh token'ların tam ömür (expiry) süreleri ve refresh token rotasyon/iptal (revocation) stratejisi **AÇIK KARAR** olarak işaretlenmiştir; Faz 7'de (Authentication & Authorization) netleştirilecektir.
+**Consequences / AÇIK KARAR:** Access/refresh token'ların tam ömür (expiry) süreleri ve refresh token rotasyon/iptal (revocation) stratejisi **Faz 7'de kapatılmıştır** — bkz. ADR-019 "JWT Token Tasarımı". Şifre hashleme algoritması (argon2id) ADR-018'de netleştirilmiştir.
 
 ---
 
@@ -167,3 +167,38 @@ Yeni bir mimari karar gerektiğinde buraya yeni bir ADR eklenir, numaralandırma
 **Decision:** Bu aşamada **basit tutulacak**: ayrı bir ilişkisel `Permission` tablosu yerine, `Role` modeline bir `permissions` (JSONB array, örn. `["order.create", "order.read", "stock.manage"]`) alanı eklenir. Ayrı bir `Permission` modeli/tablosu bu fazda **oluşturulmamıştır**.
 
 **Consequences / AÇIK KARAR:** Proje bu aşamada sabit, küçük bir yetki seti kullanıyor (4 kullanıcı tipi: Super Admin, Firma Admini, Operatör, Teslimatçı); tam ilişkisel bir yetki modelinin getireceği karmaşıklık (ayrı tablo, ara tablo, migration yükü) şimdilik gereksizdir. JSONB alan basit, sorgulanabilir (PostgreSQL JSONB operatörleriyle) ve yeterlidir. İleride (Faz 9 sonrası) daha granüler/dinamik, firma bazlı özelleştirilebilir yetkilendirme ihtiyacı doğarsa, bu JSONB alan bir migration ile ilişkisel `Permission` + `role_permissions` modeline geçirilebilir — bu geçiş **AÇIK KARAR** olarak işaretlenmiştir, şimdiden karara bağlanmamıştır.
+
+---
+
+## ADR-017: Company.slug ve Login Kapsamlama
+
+**Context:** Faz 6'da `User.email` alanı `(company_id, email)` bileşik unique yapıldı — yani aynı email farklı firmalarda tekrar edebilir. Bu, login sırasında bir sorun yaratır: sistem sadece email ile hangi firmanın kullanıcısından bahsedildiğini bilemez; firma bağlamı (context) olmadan doğru `User` satırı bulunamaz.
+
+**Decision:** `Company` modeline `slug` alanı eklenir (string, global olarak unique, not null; URL-uyumlu, örn. `ahmet-su-bayii`). Firma kaydı sırasında firma adından otomatik türetilir (`slugify`), çakışma varsa sonuna artan bir sayı eklenir (`ahmet-su-bayii-2`, `ahmet-su-bayii-3`, ...). Login isteği artık `company_slug + email + password` üçlüsünü alır: `company_slug` ile önce `Company` bulunur, sonra o firma kapsamında `email` aranır. `company_slug` gönderilmezse (Super Admin akışı, bkz. ADR-015), `company_id IS NULL` olan kullanıcılar arasında email ile arama yapılır.
+
+**Consequences:** `slug`, en basit, subdomain gerektirmeyen çözümdür. **İleri iş notu:** İleride (Faz 30 civarı) subdomain bazlı erişime (`ahmet-su-bayii.platform.com`) geçilirse, `slug` alanı zaten hazır altyapı olarak kullanılabilir; bu fazda subdomain kurulmamıştır, sadece login isteğinde bir alan olarak kullanılmaktadır.
+
+---
+
+## ADR-018: Şifre Hashleme — argon2id
+
+**Context:** Faz 1'de şifre hashleme algoritması "bcrypt/argon2" olarak esnek bırakılmıştı (AÇIK KARAR). Faz 7'de gerçek bir `hash_password`/`verify_password` implementasyonu gerekiyor.
+
+**Decision:** `argon2id` kullanılacak (`argon2-cffi` kütüphanesi ile), bcrypt yerine. Gerekçe: argon2id, modern güvenlik önerilerinde (OWASP Password Storage Cheat Sheet dahil) bcrypt'e göre GPU/ASIC saldırılarına karşı daha dirençli kabul ediliyor ve hem zaman hem bellek maliyeti parametrelerini destekliyor.
+
+**Consequences:** `core/security.py`'deki `hash_password`/`verify_password` fonksiyonları `argon2.PasswordHasher` kullanır. Bu karar, Faz 1'deki "bcrypt/argon2" belirsizliğini kapatır; `CLAUDE.md` ve `docs/coding-standards.md`'deki "bcrypt/argon2" ifadeleri bu ADR'a göre argon2id olarak okunmalıdır.
+
+---
+
+## ADR-019: JWT Token Tasarımı
+
+**Context:** Faz 1'de "access/refresh token ömür süreleri ve refresh token rotasyon/iptal stratejisi Faz 7'de netleştirilecek" olarak AÇIK KARAR bırakılmıştı (bkz. ADR-009, `docs/security-and-compliance.md`).
+
+**Decision:**
+- Kütüphane: `PyJWT`. Gerekçe: aktif bakımlı, basit API, `python-jose`'ye göre daha az bağımlılık yüzeyi ve daha güncel güvenlik yaması geçmişi.
+- İmzalama algoritması: `HS256`, secret `config.py` üzerinden (`.env`'deki `JWT_SECRET_KEY`).
+- Access token: ömür **15 dakika**, payload: `sub` (user id), `company_id` (nullable), `role`, `type: "access"`, `iat`, `exp`.
+- Refresh token: ömür **7 gün**, payload: `sub`, `type: "refresh"`, `iat`, `exp` (access token ile karışmasın diye `type` alanı zorunlu ve karşılıklı olarak doğrulanır — `decode_token(expected_type=...)`).
+- Refresh akışı **rotating refresh token**: her `/auth/refresh` çağrısı hem yeni access hem yeni refresh token döner.
+
+**Consequences / AÇIK KARAR:** Refresh token'lar **stateless** tutulur — veritabanında saklanmaz, sadece imza/süre doğrulanır. Bunun sonucu: bir refresh token'ı tekil olarak iptal etmenin (örn. şifre değişikliğinde eski oturumları düşürmek) bu fazda bir yolu yoktur. Bu, `docs/security-and-compliance.md`'de açık bir sınırlama olarak not düşülmüştür: token iptali/blacklist mekanizması ihtiyaç doğarsa (Faz 9 civarı) Redis tabanlı bir blacklist ile eklenecektir. Bu ADR, ADR-009'daki token ömrü/rotasyon AÇIK KARAR'ını kapatır.
