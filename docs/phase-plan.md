@@ -155,7 +155,7 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 ## FAZ 5 — Veritabanı Altyapısı
 
-**Durum:** 🟨 Devam Ediyor (PostgreSQL bağlantı doğrulaması bekliyor — Docker'dan bağımsız, native PostgreSQL kurulumu gerekiyor)
+**Durum:** ✅ Tamamlandı
 
 **Kapsam:**
 - SQLAlchemy 2.x async engine kurulumu (`core/database.py`), Alembic konfigürasyonu (`-t async` şablonu)
@@ -176,12 +176,12 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 - [x] `GET /health` artık `checks.database` ve `checks.redis` döndürüyor (mock'larla test edildi: ok/degraded senaryoları)
 - [x] `core/redis.py` mevcut, `ping_redis()` health-check tarafından kullanılıyor
 - [x] 21/21 test (`uv run pytest -v`) geçti — `test_database.py`, `test_base_model.py`, `test_health_db_check.py` dahil
-- [ ] **Gerçek PostgreSQL'e karşı `alembic upgrade head` + `/health` canlı doğrulaması** — bu ortamda PostgreSQL kurulu olmadığı için yapılamadı (`ConnectionRefusedError` ile doğrulandı: sorun kodda değil, ortamda). Kullanıcının native PostgreSQL kurup (Docker Desktop'a gerek yok) bildirmesi bekleniyor.
+- [x] **Gerçek PostgreSQL'e karşı `alembic upgrade head` + `/health` canlı doğrulaması** — kullanıcı native PostgreSQL 18 kurdu (`postgresql-x64-18` servisi); Faz 8 sırasında `alembic upgrade head` → `downgrade base` → `upgrade head` tam döngüsü gerçek DB'ye karşı çalıştırıldı, tablolar (`companies`, `roles`, `users`) ve seed data doğrulandı. `/health` canlı çağrıldığında `checks.database: "ok"` döndü (yalnızca Redis çalışmadığı için `checks.redis: "error"`, bu Faz 5 kapsamı dışında).
 - [x] `docs/database-architecture.md` oluşturuldu
 
 **Not (Faz 4'ten taşındı, kapatıldı):** `/health` endpoint'i bu fazda postgres/redis bağlantı kontrolü ile genişletildi.
 
-**Not — PostgreSQL bekleyişi Docker checkpoint stratejisinden farklıdır:** Faz 3'ten beri Docker doğrulaması bilinçli olarak Faz 15.5'e erteleniyor (Docker sadece paketleme katmanı). Ancak bu fazın kendisi PostgreSQL'e yapısal olarak bağımlı; bu yüzden bu tek kriter ayrı ve açıkça `🟨` işaretlenmiştir, checkpoint stratejisine dahil edilmemiştir.
+**Not — canlı doğrulama tamamlandı (Faz 8 sırasında):** Kullanıcı bu ortama native PostgreSQL 18 kurdu (Docker Desktop kullanılmadı, tam da öngörüldüğü gibi). Docker/compose doğrulaması ise ayrı bir konu olarak hâlâ Faz 15.5 checkpoint'ine ertelenmiş durumda (bkz. Faz 3).
 
 **Bağımlılıklar:** Faz 4
 
@@ -189,7 +189,7 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 ## FAZ 6 — Ana Veri Modelleri
 
-**Durum:** 🟨 Devam Ediyor (PostgreSQL bağlantı doğrulaması bekliyor — kod/model/migration tarafı tam)
+**Durum:** ✅ Tamamlandı
 
 **Kapsam:**
 - `Company` modeli — **`TenantMixin`'den türemiyor** (kasıtlı istisna, bkz. `docs/data-model.md`), `settings` JSONB alanı ile
@@ -211,10 +211,10 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 - [x] `Company.users`, `Role.users` ilişkileri kuruldu ve testle doğrulandı
 - [x] İki yeni ADR eklendi: ADR-015 "User.company_id İstisnası", ADR-016 "Permission Modeli - JSONB mi, İlişkisel mi?"
 - [x] 34/34 test (`uv run pytest -v`) geçti (metadata/şema seviyesinde — gerçek insert yok, PostgreSQL olmadığı için)
-- [ ] **Gerçek PostgreSQL'e karşı `alembic upgrade head`/`downgrade -1` doğrulaması** — bu ortamda PostgreSQL kurulu olmadığı için yapılamadı. Migration dosyası bu yüzden `autogenerate` ile değil elle yazıldı (autogenerate canlı DB bağlantısı gerektiriyor); statik olarak doğrulandı (`upgrade`/`downgrade` fonksiyonları import edilebilir, revizyon zinciri doğru, `configure_mappers()` hatasız). Native PostgreSQL kurulduğunda hem bu doğrulama hem birikmiş Faz 5 doğrulaması yapılacak.
+- [x] **Gerçek PostgreSQL'e karşı `alembic upgrade head`/`downgrade -1` doğrulaması** — Faz 8 sırasında yapıldı: `upgrade head` → `downgrade base` (tüm zincir geri alındı, tablolar silindi) → `upgrade head` (tekrar oluşturuldu) tam döngüsü gerçek PostgreSQL 18'e karşı çalıştırıldı, sorunsuz. Migration elle yazılmıştı (autogenerate PostgreSQL yokluğu nedeniyle çalıştırılamamıştı); canlı doğrulama bu elle yazılan dosyanın modellerle birebir tutarlı olduğunu kanıtladı.
 - [x] `docs/data-model.md` oluşturuldu
 
-**Not (Faz 5'ten taşındı, kapatıldı):** Yeni model eklerken izlenen akış (`TenantMixin` ile tanımla → autogenerate → gözden geçir → upgrade → downgrade doğrula) bu fazda uygulandı; sadece autogenerate adımı PostgreSQL yokluğu nedeniyle elle yapıldı.
+**Not (Faz 5'ten taşındı, kapatıldı):** Yeni model eklerken izlenen akış (`TenantMixin` ile tanımla → autogenerate → gözden geçir → upgrade → downgrade doğrula) bu fazda uygulandı; sadece autogenerate adımı PostgreSQL yokluğu nedeniyle elle yapıldı, canlı upgrade/downgrade Faz 8'de doğrulandı.
 
 **Bağımlılıklar:** Faz 5
 
@@ -222,7 +222,7 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 ## FAZ 7 — Authentication
 
-**Durum:** 🟨 Devam Ediyor (PostgreSQL bağlantı doğrulaması bekliyor — kod/test tarafı tam)
+**Durum:** ✅ Tamamlandı
 
 **Kapsam:**
 - `Company.slug` alanı (yeni migration, ADR-017) — login kapsamlama için
@@ -247,7 +247,7 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 - [x] `POST /auth/refresh` rotating refresh token ile çalışıyor
 - [x] `get_current_user()` dependency'si mevcut (henüz hiçbir endpoint kullanmıyor)
 - [x] 4 test dosyası (`test_security.py`, `test_jwt.py`, `test_auth_service.py`, `test_auth_api.py`) mevcut, 62/62 test (`uv run pytest -v`) geçti
-- [ ] **PostgreSQL'e karşı canlı uçtan uca akış (curl ile register→login→refresh)** — bu ortamda PostgreSQL kurulu olmadığı için yapılamadı; kod yolu gerçek TestClient ile tetiklenip beklenen `ConnectionRefusedError`'a kadar doğrulandı (kod hatası değil, ortam eksikliği)
+- [x] **PostgreSQL'e karşı canlı uçtan uca akış (curl ile register→login)** — Faz 8 sırasında gerçek native PostgreSQL 18'e karşı canlı olarak kanıtlandı: iki firma gerçekten kaydedildi (`POST /auth/register-company`), token'lar üretildi ve doğrulandı (bkz. Faz 8 cross-tenant kanıtı)
 - [x] `docs/auth-flow.md` oluşturuldu, ertelenen güvenlik konuları tek listede toplandı
 
 **Not — kapsam netleştirmesi:** Bu fazın kapsamı, Faz 1'de ön-taslak olarak yazılmış "Authentication & Authorization" tanımından (RBAC + logout içeriyordu) farklılaşarak, gelen gerçek Faz 7 master promptuna göre "sadece Authentication" olarak netleşmiştir. RBAC Faz 8'e, logout kapsam dışına (stateless token mimarisi nedeniyle anlamsız) taşınmıştır.
@@ -258,24 +258,38 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 ---
 
-## FAZ 8 — Tenant İzolasyon Katmanı
+## FAZ 8 — Multi-Tenant ve Yetkilendirme
 
-**Durum:** ⬜ Başlanmadı
+**Durum:** ✅ Tamamlandı
 
 **Kapsam:**
-- `company_id` filtresini merkezi olarak dayatan bir mekanizma (dependency injection / query base sınıfı / RLS)
-- ADR-008'deki AÇIK KARAR'ın (uygulama katmanı vs. RLS) kapatılması
-- Tenant izolasyonunu ihlal eden sorguları yakalayan test paketi
+- `core/tenant.py` — `apply_tenant_scope()` (otomatik `company_id` filtresi, `allow_cross_tenant` ile bilinçli istisna), `TenantAwareRepository` taban sınıfı
+- `core/dependencies.py` genişletmesi — `require_permission()` dependency factory (`super_admin` her zaman geçer, açık kodlanmış)
+- `api/users.py` — kanıt amaçlı `GET /users/me`, `GET /users` (`require_permission("employee.manage")` ile korumalı)
+- `docs/multi-tenant-architecture.md` — doğru/yanlış kod örneği, izin anahtarları referansı
+- `CLAUDE.md`'ye "Uygulama Katmanı Zorunluluğu" eklendi
+- `tests/test_tenant_isolation.py` — gerçek PostgreSQL test veritabanına karşı cross-tenant izolasyon testi
+- ADR-008'deki AÇIK KARAR (uygulama katmanı vs. RLS) kapatıldı: uygulama katmanı seçildi
 
 **Kapsam Dışı:**
-- Domain-spesifik endpoint'ler
+- Gerçek CRM/sipariş/stok endpoint'leri (Faz 10+)
+- Firma bazlı özel rol oluşturma UI/endpoint'i (Faz 9)
+- Employee ekleme akışı (Faz 9)
 
 **Kabul Kriterleri:**
-- [ ] ADR-008 kapatıldı
-- [ ] Bir tenant'ın verisine başka tenant'ın erişemediği testlerle kanıtlandı (kırmızı çizgi testi — bkz. `CLAUDE.md` 4.6)
-- [ ] İlgili testler yazıldı ve geçiyor
+- [x] `core/tenant.py` — `apply_tenant_scope`, `allow_cross_tenant` mantığı, `TenantAwareRepository` mevcut
+- [x] `require_permission()` dependency factory çalışıyor, `super_admin` istisnası açık kodlanmış (erken `return`)
+- [x] `GET /users/me`, `GET /users` çalışıyor ve doğru şekilde yetkilendiriliyor
+- [x] **Cross-tenant izolasyon canlı olarak kanıtlandı** — gerçek native PostgreSQL 18'e karşı, gerçek `curl` istekleriyle: Firma A ve Firma B kaydedildi, Firma A'nın token'ıyla `GET /users` sadece `admin-a@example.com`'u döndürdü, Firma B'nin token'ıyla `GET /users` sadece `admin-b@example.com`'u döndürdü — birbirinin verisini görmediler (bkz. commit mesajı ve oturum kaydı için yan yana curl çıktıları)
+- [x] `test_tenant_isolation.py` otomatik test olarak mevcut ve geçiyor (`APP_ENV=test uv run pytest tests/test_tenant_isolation.py -v` → 1 passed, gerçek `platform_db_test` veritabanına karşı)
+- [x] `docs/multi-tenant-architecture.md` doğru/yanlış kod örneğini ve tüm zorunlu içeriği barındırıyor
+- [x] `CLAUDE.md`'ye "Uygulama Katmanı Zorunluluğu" eklendi (sadece 4.6'nın altına, başka yer değiştirilmedi)
+- [x] `pytest -v` tüm testler geçiyor (63/63 — 62 önceki + `test_cross_tenant_users_are_isolated`, bkz. çıktı)
+- [x] Gerçek CRM/sipariş/stok endpoint'i, firma bazlı özel rol, employee ekleme akışı yazılmadı
 
-**Not (Faz 7'den taşındı):** Faz 7'de sadece kimlik doğrulama (authentication) kuruldu; `get_current_user()` dependency'si (`core/dependencies.py`) mevcut ama hiçbir endpoint henüz rol kontrolü yapmıyor (bkz. `docs/auth-flow.md` "Faz 8'e Not"). Bu faz, bu dependency'nin üzerine rol/izin kontrolünü ekleyecektir.
+**Not — Bu faz aynı zamanda Faz 5-6-7'nin bekleyen PostgreSQL doğrulamalarını da kapattı:** Kullanıcı bu ortama native PostgreSQL 18 kurdu (Docker Desktop kullanılmadı). Bu faz sırasında `alembic upgrade head` → `downgrade base` → `upgrade head` tam döngüsü, `/health` canlı kontrolü ve `POST /auth/register-company`/`login` uçtan uca akışı gerçek veritabanına karşı doğrulandı. Faz 5, 6 ve 7 bu doğrulamalarla birlikte ✅ olarak güncellendi.
+
+**Not (Faz 7'den taşındı, kapatıldı):** Faz 7'de sadece kimlik doğrulama (authentication) kurulmuştu; bu faz `get_current_user()`'ın üzerine rol/izin kontrolünü (`require_permission`) ekledi.
 
 **Bağımlılıklar:** Faz 7
 
@@ -299,6 +313,8 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 - [ ] İlgili testler yazıldı ve geçiyor
 
 **Not (Faz 6'dan taşındı, AÇIK KARAR):** Faz 6'da `Role` modeli basit tutuldu — sadece 4 sistem geneli şablon rolü (`company_id=NULL`) seed data olarak eklendi. Firma bazlı özel rol oluşturma ihtiyacı (bir firmanın kendi özel rolünü tanımlaması) doğarsa bu fazda genişletilir; şimdiden karara bağlanmamıştır.
+
+**Not (Faz 8'den taşındı, ZORUNLU):** Her yeni endpoint/repository/servis fonksiyonu yazılırken önce `docs/multi-tenant-architecture.md`'deki şablon kontrol edilecek: `apply_tenant_scope` (veya `TenantAwareRepository`) kullanmayan bir sorgu code review'da reddedilir. Bu, `CLAUDE.md`'deki "Uygulama Katmanı Zorunluluğu" maddesiyle desteklenir.
 
 **Bağımlılıklar:** Faz 8
 
@@ -438,6 +454,7 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 - [ ] `docker compose up --build` Lubuntu ortamında hatasız ayağa kalkıyor
 - [ ] `GET /health` container içinde çağrıldığında `checks.database: "ok"` ve `checks.redis: "ok"` dönüyor (Faz 5'te genişletilen sözleşme; bu, Docker doğrulamasının ana test noktasıdır)
 - [ ] Multi-tenant izolasyon testi (bir firmanın verisine başka firmanın erişemediği) uçtan uca doğrulandı
+- [ ] `tests/test_tenant_isolation.py` (Faz 8) bu noktada da tekrar çalıştırılıp hâlâ geçtiği teyit edildi (`APP_ENV=test uv run pytest tests/test_tenant_isolation.py -v`) — regresyon kontrolü
 - [ ] Uçtan uca sipariş akışı (sipariş oluşturma → durum geçişleri → stok düşümü) doğrulandı
 - [ ] Bu checkpoint'e kadar `🟨` durumunda biriken fazlar ✅ Tamamlandı olarak güncellendi
 

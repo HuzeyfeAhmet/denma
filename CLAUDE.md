@@ -80,6 +80,8 @@ Tam detay: `docs/git-workflow.md`. Özet:
 
 > Hiçbir sorgu, endpoint veya servis fonksiyonu `company_id` filtresi olmadan veri döndürmeyecek. Bu kural test edilmeden bir faz tamamlanmış sayılmaz.
 
+**Uygulama Katmanı Zorunluluğu:** Faz 8'den itibaren, hiçbir yeni repository/servis fonksiyonu `core/tenant.py`'deki `apply_tenant_scope` veya `TenantAwareRepository` kullanmadan ham bir `company_id` filtresi yazamaz. Bir fazın kabul kriterlerinde artık şu kontrol standarttır: "Bu fazda yazılan tüm sorgular `core/tenant.py` yardımcılarını kullanıyor mu?" Bu maddeye uymayan kod, kırmızı çizgi ihlali sayılır ve düzeltilmeden faz tamamlanmış sayılmaz.
+
 ## 4.7 Yasaklar
 
 - Faz kapsamı dışına çıkan kod üretme

@@ -82,7 +82,7 @@ Yeni bir mimari karar gerektiğinde buraya yeni bir ADR eklenir, numaralandırma
 
 **Decision:** Tek veritabanı, `company_id` bazlı satır seviyesi izolasyon (row-level isolation). `Company` tablosu hariç tüm tablolar `company_id` foreign key taşıyacak. Bu kural `CLAUDE.md` 4.6'da "kırmızı çizgi" olarak tanımlıdır.
 
-**Consequences / AÇIK KARAR:** İzolasyonun uygulama katmanında mı (ORM query filtreleri + dependency injection) yoksa PostgreSQL Row Level Security (RLS) ile veritabanı katmanında mı (ya da her ikisiyle savunma-derinliği olarak) sağlanacağı **AÇIK KARAR** olarak işaretlenmiştir; Faz 8 (Tenant İzolasyon Katmanı) bu kararı netleştirecektir.
+**Consequences:** İzolasyon **uygulama katmanında** sağlanır (ORM query filtreleri + dependency injection) — Faz 8'de `core/tenant.py`'deki `apply_tenant_scope()` fonksiyonu ve `TenantAwareRepository` taban sınıfı ile uygulanmıştır (bkz. `docs/multi-tenant-architecture.md`). PostgreSQL Row Level Security (RLS) bu fazda **kullanılmamıştır** — savunma-derinliği (defense-in-depth) olarak RLS'in ek bir katman şeklinde eklenmesi ileride (ihtiyaç doğarsa, örn. Faz 29 güvenlik taraması sonrası) değerlendirilebilir, ancak bu şimdilik AÇIK KARAR değil, bilinçli bir "şimdilik yapılmadı" notudur. Bu ADR'nin AÇIK KARAR etiketi Faz 8'de kaldırılmıştır.
 
 ---
 

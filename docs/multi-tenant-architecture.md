@@ -1,0 +1,78 @@
+# Multi-Tenant Mimarisi ve Yetkilendirme (Faz 8)
+
+Bu doküman, `CLAUDE.md`'deki "Multi-Tenant Güvenlik Kuralı" (kırmızı çizgi) kuralının kod seviyesindeki uygulamasını açıklar: `TenantMixin` (Faz 6), `apply_tenant_scope` (bu faz) ve `require_permission` (bu faz) üçlüsü birlikte nasıl çalışır, ve Faz 9'dan itibaren yazılacak her repository/servis fonksiyonunun uyması gereken zorunlu desen nedir.
+
+## Üçlü Nasıl Birlikte Çalışır
+
+1. **`TenantMixin`** (`core/base_model.py`, Faz 6) — `Company` hariç her domain modeline `company_id` (FK → `companies.id`) alanını dayatır. Bu, veritabanı şemasındaki temeldir.
+2. **`apply_tenant_scope`** (`core/tenant.py`, Faz 8) — bir SQLAlchemy `select()` ifadesine otomatik `.where(model.company_id == current_user.company_id)` ekler. Bu, sorgu katmanındaki uygulamadır.
+3. **`require_permission`** (`core/dependencies.py`, Faz 8) — bir endpoint'e erişimi, kullanıcının rolündeki (`Role.permissions`, Faz 6 seed data) izin listesine göre kısıtlar. Bu, endpoint katmanındaki uygulamadır.
+
+Üçü birlikte: `TenantMixin` verinin *sahibini* işaretler, `apply_tenant_scope` sorgunun *sadece sahibinin verisini* döndürmesini garanti eder, `require_permission` de o sorguya *kimin erişebileceğini* kısıtlar.
+
+## Yeni Repository/Servis Fonksiyonu Yazma Şablonu (Faz 9+ için ZORUNLU)
+
+```python
+# YANLIŞ — company_id filtresi elle yazılmış, apply_tenant_scope kullanılmamış:
+async def list_orders_WRONG(db: AsyncSession, current_user: User) -> list[Order]:
+    stmt = select(Order).where(Order.company_id == current_user.company_id)
+    result = await db.execute(stmt)
+    return list(result.scalars().all())
+
+
+# DOĞRU — apply_tenant_scope kullanılıyor:
+async def list_orders(db: AsyncSession, current_user: User) -> list[Order]:
+    stmt = apply_tenant_scope(select(Order), Order, current_user)
+    result = await db.execute(stmt)
+    return list(result.scalars().all())
+```
+
+Fark küçük görünebilir ama önemlidir: `apply_tenant_scope`, `model`'in `TenantMixin`'den türediğini **runtime'da doğrular** (türemiyorsa `TypeError` fırlatır — örn. biri yanlışlıkla `Company` modeliyle çağırırsa hemen patlar), ve Super Admin/`allow_cross_tenant` mantığını tek bir merkezi yerden yönetir. Elle yazılan `where(Model.company_id == ...)` bu garantilerin hiçbirini vermez ve gelecekte biri bu filtreyi unutursa (örn. yeni bir endpoint'te) hiçbir şey bunu yakalamaz.
+
+**Alternatif — `TenantAwareRepository` miras alma:**
+
+```python
+class OrderRepository(TenantAwareRepository):
+    model = Order
+
+
+repo = OrderRepository(db, current_user)
+orders = await repo.list_all()   # otomatik olarak apply_tenant_scope kullanır
+order = await repo.get_by_id(order_id)
+```
+
+## Super Admin'in Bilinçli Cross-Tenant Sorgusu
+
+Varsayılan davranış (Super Admin dahil) her zaman filtrelemektir — bu güvenli taraftır. Bir Super Admin panelinin (Faz 9 sonrası) gerçekten tüm firmaların verisini görmesi gerektiği tek durumda, `allow_cross_tenant=True` **bilinçli olarak** geçilir:
+
+```python
+# Sadece gercek bir Super Admin-only endpoint'te, bilincli olarak:
+async def list_all_companies_orders_for_super_admin(
+    db: AsyncSession, current_user: User
+) -> list[Order]:
+    if current_user.role.name != "super_admin":
+        raise ForbiddenError("Bu islem sadece super_admin icin.")
+
+    stmt = apply_tenant_scope(select(Order), Order, current_user, allow_cross_tenant=True)
+    result = await db.execute(stmt)
+    return list(result.scalars().all())
+```
+
+`allow_cross_tenant=True` asla varsayılan değer olarak bırakılmaz; her kullanımı code review'da özellikle gerekçelendirilmelidir.
+
+## İzin Anahtarları Referansı (Faz 6 Seed Data)
+
+`require_permission("...")` ile kullanılabilecek izin anahtarları, Faz 6'da seed data olarak eklenen 4 sistem rolünün `permissions` alanlarından gelir (bkz. `docs/data-model.md` "Seed Data"):
+
+| Rol | `permissions` |
+|---|---|
+| `super_admin` | `["*"]` — ayrıca `require_permission` içinde her zaman geçer (permission listesine bakılmaksızın, açık kod) |
+| `firma_admini` | `employee.manage`, `product.manage`, `stock.manage`, `customer.manage`, `order.manage`, `driver.manage`, `finance.view`, `ai_settings.manage` |
+| `operator` | `order.manage`, `customer.manage`, `product.view`, `stock.view` |
+| `teslimatci` | `order.view`, `delivery.manage` |
+
+Yeni bir izin anahtarı gerektiğinde, önce ilgili rolün `permissions` JSONB alanına bir migration ile eklenir, sonra `require_permission("yeni.izin")` ile endpoint korunur.
+
+## Faz 9'a Not
+
+Her yeni endpoint yazılırken önce bu dosyadaki şablon kontrol edilecek; `apply_tenant_scope` kullanmayan bir sorgu code review'da reddedilir. Bu, `CLAUDE.md`'deki "Uygulama Katmanı Zorunluluğu" maddesiyle desteklenir.
