@@ -168,6 +168,8 @@ Yeni bir mimari karar gerektiğinde buraya yeni bir ADR eklenir, numaralandırma
 
 **Consequences / AÇIK KARAR:** Proje bu aşamada sabit, küçük bir yetki seti kullanıyor (4 kullanıcı tipi: Super Admin, Firma Admini, Operatör, Teslimatçı); tam ilişkisel bir yetki modelinin getireceği karmaşıklık (ayrı tablo, ara tablo, migration yükü) şimdilik gereksizdir. JSONB alan basit, sorgulanabilir (PostgreSQL JSONB operatörleriyle) ve yeterlidir. İleride (Faz 9 sonrası) daha granüler/dinamik, firma bazlı özelleştirilebilir yetkilendirme ihtiyacı doğarsa, bu JSONB alan bir migration ile ilişkisel `Permission` + `role_permissions` modeline geçirilebilir — bu geçiş **AÇIK KARAR** olarak işaretlenmiştir, şimdiden karara bağlanmamıştır.
 
+**Firma Bazlı Özel Rol — Faz 9'da Kapatıldı:** Faz 6'da "firma kendi özel rolünü tanımlayabilir mi?" sorusu Faz 9'a bırakılmıştı. Faz 9'da bu **ertelenmeye, kapsam dışı bırakılmaya karar verilmiştir** (kapatılmıştır, artık AÇIK KARAR değildir): proje tanımı 4 sabit rolle (`super_admin`, `firma_admini`, `operator`, `teslimatci`) çalışıyor, hiçbir yerde "firma kendi rolünü tanımlayabilir" ihtiyacı belirtilmemiş. Gerçek bir müşteri talebi doğarsa ayrı bir faz olarak ele alınacak; spekülatif olarak şimdiden inşa edilmeyecek (YAGNI prensibi).
+
 ---
 
 ## ADR-017: Company.slug ve Login Kapsamlama

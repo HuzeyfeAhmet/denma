@@ -297,24 +297,40 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 ## FAZ 9 — Firma Yönetimi
 
-**Durum:** ⬜ Başlanmadı
+**Durum:** ✅ Tamamlandı
 
 **Kapsam:**
-- `Company` CRUD endpoint'leri (Super Admin yetkisiyle)
-- `Company.settings` şemasının genel firma ayarları için genişletilmesi
-- **Alt görev:** `Company.settings` içinde AI konuşma ayarları için şema tanımlanır (henüz kullanılmaz, Faz 26'da devreye girer)
+- `GET/PATCH /companies/me` — firma profili/ayarları kendi kendine yönetim (`slug` değiştirilemez — yapısal kısıtlama, şemada yok)
+- `Company.settings` içinde `WorkingHours`/`AISettingsPlaceholder`/`CompanySettings` Pydantic şemaları (migration gerekmedi, JSONB zaten esnek)
+- `POST/GET/PATCH /employees` — çalışan CRUD, `ASSIGNABLE_ROLES_BY_ADMIN = {"operator", "teslimatci"}` kısıtı (privilege escalation önlemi), `company_id` her zaman `current_user`'dan
+- Hard delete yok — sadece `is_active` toggle, kendi kendini pasifleştirme engeli
+- Yeni veri migration'ı: `b5cade5f05cc` — `firma_admini` rolüne `company.manage` izni eklendi (Faz 6 seed data'sında eksikti)
+- `docs/company-management.md`
 
 **Kapsam Dışı:**
-- AI konuşma ayarlarının fiilen kullanılması (Faz 26)
+- AI konuşma ayarlarının fiilen kullanılması (Faz 26) — bu fazda sadece şema/placeholder
+- Firma bazlı özel rol oluşturma (ADR-016'da kapatıldı — bkz. not)
+- Ürün/stok/müşteri/sipariş/teslimat/finans modülleri (Faz 10-19)
 
 **Kabul Kriterleri:**
-- [ ] Company CRUD uçtan uca çalışıyor, `company_id` izolasyonuna tabi
-- [ ] `Company.settings` içinde AI ayarları alt-şeması tanımlandı (kullanılmıyor, sadece şema)
-- [ ] İlgili testler yazıldı ve geçiyor
+- [x] `GET/PATCH /companies/me` çalışıyor, `slug` değiştirilemiyor, super_admin için `400 BAD_REQUEST` dönüyor
+- [x] `POST /employees` çalışıyor, `ASSIGNABLE_ROLES_BY_ADMIN` kısıtı kodlanmış ve test edilmiş (firma_admini/super_admin rolü atama denemesi `403`)
+- [x] `company_id` her zaman `current_user`'dan alınıyor, request body'de bu alan hiç yok
+- [x] `GET /employees`, `GET/PATCH /employees/{id}` `apply_tenant_scope` kullanıyor
+- [x] Hard delete yok, sadece `is_active` toggle; kendi kendini pasifleştirme `400 BAD_REQUEST` ile engellendi
+- [x] `Company.settings` için `WorkingHours`/`AISettingsPlaceholder` Pydantic şemaları tanımlı, test edildi
+- [x] Firma bazlı özel rol kararı ADR-016'da kapatıldı
+- [x] 5 test dosyası (`test_companies_api.py`, `test_employees_api.py`, `test_employees_isolation.py`, `test_employees_self_protection.py`, `test_company_settings_schema.py`) mevcut, gerçek PostgreSQL'e karşı 13/13 geçti (`APP_ENV=test uv run pytest ...`)
+- [x] `docs/company-management.md` oluşturuldu
+- [x] Ürün/stok/müşteri/sipariş/teslimat/finans modülleri yazılmadı
 
-**Not (Faz 6'dan taşındı, AÇIK KARAR):** Faz 6'da `Role` modeli basit tutuldu — sadece 4 sistem geneli şablon rolü (`company_id=NULL`) seed data olarak eklendi. Firma bazlı özel rol oluşturma ihtiyacı (bir firmanın kendi özel rolünü tanımlaması) doğarsa bu fazda genişletilir; şimdiden karara bağlanmamıştır.
+**Not — kapsam netleştirmesi:** Bu fazın kapsamı, Faz 1'de ön-taslak olarak yazılmış "Company CRUD (Super Admin yetkisiyle)" tanımından farklılaşarak, gelen gerçek Faz 9 master promptuna göre "firma kendi profilini/çalışanlarını yönetir" olarak netleşmiştir. Bu, aşağıdaki Faz 10'un ön-taslağıyla önemli ölçüde örtüşüyor — bkz. Faz 10 notu.
 
-**Not (Faz 8'den taşındı, ZORUNLU):** Her yeni endpoint/repository/servis fonksiyonu yazılırken önce `docs/multi-tenant-architecture.md`'deki şablon kontrol edilecek: `apply_tenant_scope` (veya `TenantAwareRepository`) kullanmayan bir sorgu code review'da reddedilir. Bu, `CLAUDE.md`'deki "Uygulama Katmanı Zorunluluğu" maddesiyle desteklenir.
+**Not — bu fazda keşfedilen ve düzeltilen bir altyapı hatası:** `pytest-asyncio`'nun varsayılan "function" scope event loop davranışı, process başına tek sefer oluşturulan SQLAlchemy `engine` ile çakışıyordu ("Event loop is closed" / "another operation in progress" hataları — birden fazla gerçek-DB entegrasyon testi art arda çalıştırıldığında ortaya çıktı). `apps/backend/pyproject.toml`'a `asyncio_default_fixture_loop_scope = "session"` ve `asyncio_default_test_loop_scope = "session"` eklenerek düzeltildi.
+
+**Not (Faz 6'dan taşındı, AÇIK KARAR — bu fazda kapatıldı):** Faz 6'da `Role` modeli basit tutulmuştu. Faz 9'da bu karara bağlandı: firma bazlı özel rol **ertelenmeye devam eder** (YAGNI) — bkz. ADR-016.
+
+**Not (Faz 8'den taşındı, ZORUNLU, uygulandı):** Her yeni endpoint/repository/servis fonksiyonu yazılırken önce `docs/multi-tenant-architecture.md`'deki şablon kontrol edilecek — bu faz boyunca `apply_tenant_scope` tutarlı şekilde kullanıldı.
 
 **Bağımlılıklar:** Faz 8
 
@@ -335,6 +351,10 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 - [ ] Kullanıcı CRUD uçtan uca çalışıyor
 - [ ] Rol bazlı erişim testlerle doğrulandı
 - [ ] İlgili testler yazıldı ve geçiyor
+
+**Not (Faz 9'dan taşındı — ÖNEMLİ, faz başlangıcında kullanıcıyla teyit edilmeli):** Faz 9, "çalışan (employee) yönetimi" adı altında zaten `POST/GET/PATCH /employees` (kullanıcı CRUD, firma admini kendi firmasının kullanıcılarını yönetir) ve rol atama kısıtını (`ASSIGNABLE_ROLES_BY_ADMIN`) teslim etti. Bu fazın yukarıdaki ön-taslak kapsamı Faz 9'un teslim ettiğiyle büyük ölçüde örtüşüyor. Bu faz gerçekten başladığında, gerçek master prompt'un kapsamı bu örtüşmeyi nasıl ele aldığını (örn. tamamen farklı bir konuya mı odaklanıyor, yoksa Faz 9'un üzerine mi ince ayar yapıyor) netleştirecektir — `CLAUDE.md` 4.8 checklist'i gereği bu fazın kapsamı kullanıcıyla teyit edilmeden koda geçilmemelidir.
+
+**Not (Faz 9'dan taşındı):** `docs/company-management.md`'deki desen (apply_tenant_scope + require_permission + ASSIGNABLE_ROLES_BY_ADMIN benzeri açık izin listeleri + hard delete yerine is_active) bu fazda da birebir takip edilecek.
 
 **Bağımlılıklar:** Faz 9
 
@@ -681,7 +701,7 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 **Kapsam:**
 - State machine'in karşılayamadığı durumlarda LLM'e devretme mekanizması
-- `Company.settings` içindeki AI konuşma ayarları şemasının (Faz 9'da tanımlanmıştı) fiilen kullanılmaya başlanması
+- `Company.settings.ai_settings` şemasının (`AISettingsPlaceholder`, `src/schemas/company.py`, Faz 9'da tanımlandı — şu ana kadar `enabled`/`greeting_message` alanlarıyla sadece iskelet) gerçek konuşma davranışına bağlanması ve gerekirse genişletilmesi (ek alanlar eklenirse şema güncellenir, migration gerekmez çünkü JSONB)
 - LLM sağlayıcısı seçimi (ADR-010 AÇIK KARAR'ının kapatılması, Faz 0.5 spike bulgularına dayanarak)
 
 **Kapsam Dışı:**

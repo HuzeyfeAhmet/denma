@@ -34,3 +34,11 @@ packages = ["src"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+# core/database.py'deki `engine` process basina TEK SEFER olusturulur (import
+# zamaninda) ve baglanti havuzu ilk event loop'a baglanir. pytest-asyncio'nun
+# varsayilan "function" scope'u her testte YENI bir event loop acar, bu da
+# ikinci testten itibaren "Event loop is closed" hatasina yol acar. Bu yuzden
+# tum oturum boyunca TEK bir event loop kullanilir (Faz 9, gercek PostgreSQL'e
+# karsi coklu entegrasyon testi calistirirken kesfedildi).
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"

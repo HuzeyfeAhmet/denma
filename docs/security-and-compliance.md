@@ -48,6 +48,10 @@ Aşağıdaki alanlar kişisel veri (PII) olarak değerlendirilir ve özel dikkat
 
 **Kural:** PII alanları loglara **asla ham (plain text) olarak yazılmaz**. Loglama gerektiğinde maskeleme (örn. telefon numarasının son 4 hanesi) veya referans ID kullanılır. Bu liste ilgili modüller (Faz 11+) geliştirildikçe güncellenir.
 
+## Kullanıcı Kayıtları — Hard Delete Yok
+
+**Kullanıcı kayıtları asla silinmez, sadece `is_active=False` yapılır** — denetim izi (audit trail) korunur. Bu prensip Faz 9'da `PATCH /employees/{id}` ile uygulanmıştır; hiçbir `DELETE /employees/{id}` endpoint'i yoktur ve olmayacaktır. Bir kullanıcı kendi hesabını bu endpoint ile pasifleştiremez (kendi kendini kilitlemesini önlemek için).
+
 ## Genel Güvenlik İlkeleri
 
 - Bağımlılık güvenlik taraması (dependency audit) düzenli aralıklarla yapılır; kapsamlı tarama Faz 29'da (Production Hazırlığı) resmileştirilir.

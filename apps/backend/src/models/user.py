@@ -53,3 +53,9 @@ class User(Base, TenantMixin):
 
     company: Mapped["Company | None"] = relationship(back_populates="users")
     role: Mapped["Role"] = relationship(back_populates="users")
+
+    @property
+    def role_name(self) -> str | None:
+        """Response semalarinin (EmployeeResponse) kolayca okuyabilmesi icin.
+        `role` iliskisinin onceden (selectinload ile) yuklenmis olmasi gerekir."""
+        return self.role.name if self.role is not None else None
