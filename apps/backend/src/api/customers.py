@@ -5,8 +5,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.database import get_db
 from src.core.dependencies import get_current_user, require_permission
+from src.core.exceptions import BadRequestError
 from src.models.user import User
-from src.schemas.customer import CustomerCreateRequest, CustomerResponse, CustomerUpdateRequest
+from src.schemas.customer import (
+    CustomerCreateRequest,
+    CustomerResponse,
+    CustomerUpdateRequest,
+    SubscriberHistoryResponse,
+    SubscriberNumberUpdateRequest,
+)
 from src.services import customer_service
 
 router = APIRouter(prefix="/customers", tags=["customers"])
@@ -53,11 +60,21 @@ async def list_customers(
     dependencies=[Depends(require_permission("customer.read"))],
 )
 async def search_customer(
-    phone: str = Query(...),
+    phone: str | None = Query(default=None),
+    subscriber_number: str | None = Query(default=None),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    return await customer_service.search_customer_by_phone(db, current_user, phone)
+    # subscriber_number ONCELIKLIDIR: proje tanimindaki AI akisi once abone
+    # numarasini soruyor ("Abone numaranizi soyleyebilir misiniz?"), telefon
+    # aramaya gore daha kesin bir eslesme (bkz. docs/subscriber-system.md).
+    if subscriber_number:
+        return await customer_service.search_customer_by_subscriber_number(
+            db, current_user, subscriber_number
+        )
+    if phone:
+        return await customer_service.search_customer_by_phone(db, current_user, phone)
+    raise BadRequestError("En az bir arama parametresi gerekli: phone veya subscriber_number.")
 
 
 @router.get(
@@ -98,3 +115,36 @@ async def deactivate_customer(
     db: AsyncSession = Depends(get_db),
 ):
     return await customer_service.deactivate_customer(db, current_user, customer_id)
+
+
+@router.patch(
+    "/{customer_id}/subscriber-number",
+    response_model=CustomerResponse,
+    dependencies=[Depends(require_permission("customer.manage"))],
+)
+async def update_subscriber_number(
+    customer_id: uuid.UUID,
+    payload: SubscriberNumberUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await customer_service.set_subscriber_number(
+        db,
+        current_user,
+        customer_id,
+        subscriber_number=payload.subscriber_number,
+        force_reassign=payload.force_reassign,
+    )
+
+
+@router.get(
+    "/{customer_id}/subscriber-history",
+    response_model=list[SubscriberHistoryResponse],
+    dependencies=[Depends(require_permission("customer.read"))],
+)
+async def get_subscriber_history(
+    customer_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await customer_service.list_subscriber_history(db, current_user, customer_id)

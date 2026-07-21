@@ -249,3 +249,15 @@ Yeni bir mimari karar gerektiğinde buraya yeni bir ADR eklenir, numaralandırma
 **Decision:** Bu alanlar `Customer` tablosunda **denormalize edilerek saklanmayacak**. Bunun yerine Faz 14+'ta (Order modeli kurulduktan sonra) sorgu zamanında (`JOIN`/aggregate ile) hesaplanacak ve ayrı bir `GET /customers/{id}/summary` endpoint'i olarak sunulacaktır.
 
 **Consequences:** Bu fazda `Customer` şemasında bu alanlar için **hiç yer açılmamıştır** (ne şema seviyesinde ne Pydantic seviyesinde) — YAGNI prensibi, Faz 9'daki "firma bazlı özel rol" kararıyla aynı gerekçe. Gerekçe: denormalize edilmiş alanlar, her sipariş oluştuğunda/güncellendiğinde senkronize edilmesi gereken ek bir tutarlılık yüküdür (hata payı yüksek); sorgu zamanında hesaplama, veri tutarlılığını veritabanı seviyesinde garanti eder ve senkronizasyon karmaşıklığından kaçınır. `docs/phase-plan.md`'deki Faz 14 notuna bu `summary` endpoint'i referansı eklenmiştir.
+
+---
+
+## ADR-024: Abone Numarası Geçmişi — Ayrı Tablo (`SubscriberNumberHistory`)
+
+**Context:** Faz 11'de proje tanımındaki "abone geçmişi" gereksinimi ele alındı. Bir abone numarası zaman içinde bir müşteriden alınıp başka bir müşteriye atanabilir (örn. eski abone taşınır, yeni sakin aynı numarayı devralır); bu geçişin ne zaman, kimden kime, kim tarafından yapıldığının kalıcı kaydı gerekiyor.
+
+**Decision:** `Customer` üzerinde tek bir "önceki numara" alanı yerine, ayrı ve **değişmez (immutable)** bir `SubscriberNumberHistory` tablosu eklendi (`TenantScopedBase`'den türer, `updated_at` kullanılmaz). Her atama/devretme/kaldırma işlemi bu tabloya bir veya iki kayıt olarak yazılır; devretmede (`force_reassign=true`) **iki ayrı kayıt** yazılır (eski sahibin "elden çıktı" kaydı, yeni sahibin "devraldı" kaydı) — böylece her iki tarafın da kendi bakış açısından tam bir geçmişi olur.
+
+`GET /customers/search`'e `subscriber_number` parametresi eklendi; `phone` ile birlikte gönderilirse **`subscriber_number` önceliklidir** (proje tanımındaki AI akışı önce abone numarasını soruyor, daha kesin bir eşleşme).
+
+**Consequences:** `list_subscriber_history()` sorgusu dikkatli yazılmalıdır: sadece `previous_customer_id == X` ile filtrelemek, bir devrin İKİ kaydının da aynı `previous_customer_id`'yi taşıması nedeniyle yanlışlıkla karşı tarafın kaydını da döndürür — `customer_id IS NULL` şartı eklenerek bu düzeltildi (review sırasında yazılan testle bulunan gerçek bir bug, bkz. `docs/subscriber-system.md`). `(company_id, subscriber_number)` unique constraint'i `NULL` değerleri kapsamaz (PostgreSQL'in standart davranışı) — birden fazla müşteri abone numarasız kalabilir.

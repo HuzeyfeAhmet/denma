@@ -15,6 +15,12 @@ class Customer(TenantScopedBase):
     __tablename__ = "customers"
     __table_args__ = (
         UniqueConstraint("company_id", "phone", name="uq_customers_company_id_phone"),
+        # NULL degerler bu kisita TABI DEGILDIR — PostgreSQL'de birden fazla NULL
+        # unique constraint'i ihlal etmez; abone numarasi opsiyonel oldugu icin
+        # bu bilinclidir (bkz. docs/subscriber-system.md, Faz 11).
+        UniqueConstraint(
+            "company_id", "subscriber_number", name="uq_customers_company_id_subscriber_number"
+        ),
     )
 
     full_name: Mapped[str] = mapped_column(String, nullable=False)
@@ -23,6 +29,10 @@ class Customer(TenantScopedBase):
     # sorgu seklini (company_id + phone esitligi) zaten kapsar — ayrica tekil
     # bir index'e gerek yoktur.
     phone: Mapped[str] = mapped_column(String, nullable=False)
+    # Opsiyonel abone numarasi (Faz 11). Aramalar (company_id, subscriber_number)
+    # bilesik unique constraint'inin index'ine dayanir — phone'daki gerekceyle
+    # ayni sekilde ayrica tekil bir index'e gerek yoktur.
+    subscriber_number: Mapped[str | None] = mapped_column(String, nullable=True)
     address: Mapped[str | None] = mapped_column(String, nullable=True)
     neighborhood: Mapped[str | None] = mapped_column(String, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)

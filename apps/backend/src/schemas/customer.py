@@ -29,9 +29,31 @@ class CustomerResponse(BaseModel):
     company_id: uuid.UUID
     full_name: str
     phone: str
+    subscriber_number: str | None
     address: str | None
     neighborhood: str | None
     notes: str | None
     is_active: bool
     created_at: datetime
     updated_at: datetime
+
+
+class SubscriberNumberUpdateRequest(BaseModel):
+    # None gonderilirse mevcut abone numarasi KALDIRILIR (bkz.
+    # docs/subscriber-system.md). Alan zorunludur — govdede hic gonderilmemesi
+    # ile acikca null gonderilmesi ayni anlama gelir, ikisi de kaldirir.
+    subscriber_number: str | None = Field(default=None)
+    force_reassign: bool = False
+
+
+class SubscriberHistoryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    subscriber_number: str
+    customer_id: uuid.UUID | None
+    action: str
+    previous_customer_id: uuid.UUID | None
+    changed_by_user_id: uuid.UUID
+    note: str | None
+    created_at: datetime

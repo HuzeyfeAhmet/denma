@@ -371,22 +371,36 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 ---
 
-## FAZ 11 — Abone Numarası ve Genişletilmiş Müşteri Alanları
+## FAZ 11 — Abone Sistemi
 
-**Durum:** ⬜ Başlanmadı
+**Durum:** ✅ Tamamlandı
 
 **Kapsam:**
-- Abone numarası alanı, `Customer` modeline yeni bir migration ile eklenecek (bkz. `docs/customer-management.md` "Faz 11'e Not")
-- Telefon numarası birincil arama anahtarı olmaya devam eder; abone numarası ikincil/opsiyonel bir eşleme olarak eklenir
+- `Customer.subscriber_number` (nullable, `(company_id, subscriber_number)` unique — `NULL`'lar hariç) — migration `090862326071`
+- `SubscriberNumberHistory` modeli (`TenantScopedBase`, immutable denetim izi) — atama/devretme/kaldırma kayıtları
+- `services/customer_service.py::set_subscriber_number()` — atama/devretme (`force_reassign`)/kaldırma mantığı, tenant-scoped
+- `PATCH /customers/{id}/subscriber-number`, `GET /customers/{id}/subscriber-history`
+- `GET /customers/search`'ün `subscriber_number` parametresiyle genişletilmesi (öncelik: `subscriber_number` > `phone`, ikisi de yoksa `400`)
+- `docs/subscriber-system.md`, ADR-024
 
 **Kapsam Dışı:**
-- CRM'in gelişmiş özellikleri (etiketleme, geçmiş) — Faz 12
+- AI telefon entegrasyonunun kendisi (Faz 23+) — sadece arama altyapısı hazır
+- Abone numarasına bağlı faturalama/tahsilat mantığı (proje tanımında yok)
 
 **Kabul Kriterleri:**
-- [ ] Abone numarası alanı eklendi, migration geri alınabilir
-- [ ] İlgili testler yazıldı ve geçiyor
+- [x] `Customer.subscriber_number` eklendi, `(company_id, subscriber_number)` unique (`NULL`'lar hariç), migration gerçek PostgreSQL'de upgrade/downgrade/upgrade ile doğrulandı
+- [x] `SubscriberNumberHistory` modeli mevcut, tüm atama/devretme/kaldırma işlemleri kayıt bırakıyor
+- [x] `PATCH /customers/{id}/subscriber-number` çalışıyor, çakışmada `409`, `force_reassign=true` ile devir çalışıyor — **canlı curl ile kanıtlandı**
+- [x] Devretme tenant-scoped — başka firmanın müşterisine devir mümkün değil (canlı + otomatik test edildi)
+- [x] `GET /customers/{id}/subscriber-history` doğru kronolojik listeyi dönüyor (devrin iki kaydı doğru ayrıştırılıyor — bkz. ADR-024'teki bug notu)
+- [x] `GET /customers/search` hem `phone` hem `subscriber_number` destekliyor, öncelik sırası doğru, hiçbiri gönderilmezse `400`
+- [x] 5 test dosyası (`test_subscriber_assignment`, `test_subscriber_reassignment`, `test_subscriber_search`, `test_subscriber_isolation`, `test_subscriber_null_uniqueness`) mevcut, gerçek PostgreSQL'e karşı 43/43 test geçti (tüm regresyon dahil)
+- [x] `docs/subscriber-system.md` oluşturuldu
+- [x] AI entegrasyonu, faturalama mantığı yazılmadı
 
-**Not — kapsam netleştirmesi (ÖNEMLİ, faz başlangıcında kullanıcıyla teyit edilmeli):** Faz 1'de bu fazın ön-taslağı "Customer/Subscription temel modelleri" olarak yazılmıştı — ama `Customer` modeli (isim, telefon, adres, mahalle, notlar) zaten Faz 10'da kuruldu. Bu fazın gerçek kapsamı sadece `docs/customer-management.md`'deki "Faz 11'e Not"ta öngörülen abone numarası eklentisi olabilir; gerçek master prompt geldiğinde teyit edilmelidir.
+**Not — şeffaflık notu çözüldü:** Bu fazın master promptu, Faz 1'deki ön-taslağın ("Customer/Subscription temel modelleri") yerini aldı ve gerçek kapsamı netleşti (abone numarası + geçmiş sistemi). Kullanıcı, taslak/master-prompt farklarında her zaman master prompt'un esas alınmasını ve `docs/phase-plan.md`'nin buna göre sessizce güncellenmesini talimatlandırdı — bundan sonraki fazlarda bu tür farklar kullanıcıya sorulmadan çözülecektir.
+
+**Not (bu fazda bulunan ve düzeltilen bir altyapı hatası):** `set_subscriber_number` ilk yazımında `async with db.begin():` kullanıyordu; ama FastAPI'nin `require_permission`/`get_current_user` bağımlılık zinciri aynı session'da zaten bir sorgu çalıştırdığı (ve SQLAlchemy'nin "autobegin" davranışıyla bir transaction başlattığı) için bu `"A transaction is already begun on this Session"` hatasına yol açıyordu. Diğer servislerdeki (`create_employee`, `create_customer`) köklü desenle tutarlı hale getirildi: `db.begin()` yok, sadece yazma işlemleri + tek bir `db.commit()`.
 
 **Bağımlılıklar:** Faz 10
 
@@ -727,6 +741,8 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 - [ ] ADR-010'daki LLM sağlayıcısı AÇIK KARAR'ı kapatıldı
 - [ ] Fallback senaryosu uçtan uca çalışıyor
 - [ ] İlgili testler yazıldı ve geçiyor
+
+**Not (Faz 11'den taşındı):** AI'ın `ASK_SUBSCRIBER_NUMBER` state'i `GET /customers/search?subscriber_number=...` endpoint'ini (Faz 11, ADR-024) çağıracak; numara bulunamazsa `phone` (arayan numarası) ile fallback arama yapılabilir — bu fallback mantığı burada tasarlanacak, endpoint'in kendisi zaten hazır (bkz. `docs/subscriber-system.md`).
 
 **Bağımlılıklar:** Faz 25, Faz 9
 
