@@ -406,41 +406,63 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 ---
 
-## FAZ 12 — CRM Özellikleri
+## FAZ 12 — Ürün Yönetimi
 
-**Durum:** ⬜ Başlanmadı
+**Durum:** ✅ Tamamlandı
 
 **Kapsam:**
-- Müşteri notları, etiketleme, iletişim geçmişi
-- Arama/filtreleme endpoint'leri
+- `Category` modeli (opsiyonel, `TenantScopedBase`'den türer, `(company_id, name)` unique)
+- `Product` modeli (`TenantScopedBase`'den türer): `name`, `category_id` (nullable FK), `sales_price`/`purchase_price` (`Numeric(10,2)`/`Decimal` — ADR-025), `stock_quantity` (**bu fazda salt-okunur** — bkz. altta), `min_stock_level` (düzenlenebilir), `is_active`
+- `alembic revision --autogenerate` ile üretilen gerçek migration (`63414f8c85d3`) — elle gözden geçirildi, gerçek PostgreSQL'e karşı upgrade/downgrade/upgrade döngüsüyle doğrulandı
+- `POST/GET/PATCH /categories`, `POST/GET/PATCH /products`, `PATCH /products/{id}/deactivate`, `GET /products/low-stock`
+- İzin ayrımı: `product.read` (operator + firma_admini) vs `product.manage` (sadece firma_admini) — veri migration'ı `ac2e0d37d232` (ADR-026, Faz 6 seed data düzeltmesi: `product.view` → `product.read`)
+- `docs/product-management.md`, ADR-025 ("Para Alanları İçin Numeric/Decimal Kullanımı"), ADR-026 (izin düzeltmesi)
 
 **Kapsam Dışı:**
-- Sipariş entegrasyonu (Faz 14+)
+- Stok hareketleri (giriş/çıkış, `StockMovement`) — `stock_quantity` bu fazda API'den **hiçbir şekilde** yazılamaz; gerçek stok senkronizasyonu Faz 13'ün işi (bkz. not)
+- Sipariş kalemi/fiyat anlık görüntüsü (price snapshot) mantığı — Faz 14, AÇIK KARAR olarak bırakıldı (bkz. not)
 
 **Kabul Kriterleri:**
-- [ ] Not/etiket/geçmiş özellikleri uçtan uca çalışıyor
-- [ ] İlgili testler yazıldı ve geçiyor
+- [x] `Category`/`Product` modelleri `TenantMixin`'den türüyor (`TenantScopedBase` üzerinden)
+- [x] `sales_price`/`purchase_price` `Numeric(10,2)`/`Decimal` — `Float` **hiçbir yerde kullanılmadı** (ADR-025), `sales_price >= 0` `CheckConstraint` ile veritabanı seviyesinde de zorlanıyor
+- [x] `stock_quantity` `ProductCreateRequest`/`ProductUpdateRequest` şemalarında **hiç tanımlı değil** — API'den okuma/yazma imkansız; `min_stock_level` ayrı ve düzenlenebilir bir alan olarak doğru şekilde ayrıştırıldı
+- [x] Migration gerçek `alembic revision --autogenerate` ile üretildi, elle gözden geçirildi, gerçek PostgreSQL'e karşı upgrade→downgrade→upgrade tam döngüsü ve doğrudan SQL introspection (`numeric`, precision 10, scale 2) ile doğrulandı
+- [x] `product.read`/`product.manage` izin ayrımı doğru ve canlı test edildi (operator: sadece read; firma_admini: read+manage); Faz 6 seed data düzeltmesi (`product.view`→`product.read`) veri migration'ı olarak uygulandı ve upgrade/downgrade ile doğrulandı
+- [x] `GET /products/low-stock` (`stock_quantity <= min_stock_level AND is_active`) çalışıyor ve tenant-scoped
+- [x] Hard delete yok, `PATCH .../deactivate` var (hem category hem product için — category'de ayrı deactivate endpoint'i yok, `PATCH /categories/{id}` ile `is_active` güncellenir)
+- [x] 6 test dosyası (`test_products_api`, `test_products_stock_readonly`, `test_products_price_precision`, `test_products_permissions`, `test_products_isolation`, `test_products_low_stock`) mevcut, gerçek PostgreSQL'e karşı 23/23 test geçti; tam regresyon paketi (`APP_ENV=test uv run pytest -v`) 157/157 geçti
+- [x] **`stock_quantity`'nin PATCH ile değiştirilemediği canlı curl ile kanıtlandı**: `PATCH /products/{id}` gövdesine `stock_quantity: 999` eklendi, yanıt `stock_quantity: 0` olarak döndü (değişmedi) — bkz. commit/oturum kaydındaki curl çıktısı
+- [x] Cross-tenant izolasyon canlı kanıtlandı: Firma A'nın ürününü Firma B ne listede ne `GET /{id}`'de ne `low-stock`'ta göremedi (404/boş liste)
+- [x] `docs/product-management.md`, ADR-025, ADR-026 oluşturuldu
+- [x] Stok hareketleri, sipariş fiyat anlık görüntüsü mantığı yazılmadı
 
-**Bağımlılıklar:** Faz 11
+**Not — kapsam netleştirmesi:** Bu fazın gerçek master promptu "Ürün Yönetimi" oldu; bu, Faz 1'deki ön-taslakta Faz 12'ye yazılmış "CRM Özellikleri" (müşteri notları/etiketleme/iletişim geçmişi) tanımından tamamen farklıdır — o taslak, Faz 10'da zaten `Customer.notes` alanıyla kısmen karşılanmıştı; etiketleme ve ayrı bir iletişim geçmişi modeli şu an planda **yer almıyor**, ihtiyaç doğarsa ileride ayrı bir görev olarak ele alınacaktır. Ayrıca ön-taslakta Faz 13'e yazılmış "Product modeli" içeriği bu faza taşınmıştır — Faz 13'ün kalan kapsamı (stok hareketleri) için bkz. aşağıdaki not.
+
+**Bağımlılıklar:** Faz 9
 
 ---
 
-## FAZ 13 — Ürün ve Stok Modelleri
+## FAZ 13 — Stok Hareketleri
 
 **Durum:** ⬜ Başlanmadı
 
 **Kapsam:**
-- `Product` modeli (su/tüp çeşitleri, fiyat)
-- `Inventory` temel modeli (depo/stok seviyesi)
+- `StockMovement` modeli (giriş/çıkış hareketleri, `TenantScopedBase`, immutable denetim izi — Faz 11'deki `SubscriberNumberHistory` deseniyle tutarlı)
+- `services/stock_service.py` — `Product.stock_quantity`'yi **SADECE bu servis, transaction içinde** günceller (bkz. not)
+- Stok giriş/çıkış endpoint'leri, sipariş onaylandığında otomatik düşüm için altyapı (fiili sipariş entegrasyonu Faz 15'te)
 
 **Kapsam Dışı:**
-- Stok hareketleri/işlemleri (Faz 16)
+- `Product`/`Category` modelleri — **Faz 12'de tamamlandı**, bu fazda tekrar oluşturulmayacak
+- Sipariş akışıyla fiili entegrasyon (durum makinesi Faz 15'in konusu)
 
 **Kabul Kriterleri:**
-- [ ] Ürün/stok CRUD uçtan uca çalışıyor
+- [ ] `StockMovement` modeli mevcut, her hareket kalıcı bir kayıt bırakıyor
+- [ ] `Product.stock_quantity` sadece `stock_service.py` üzerinden, transaction içinde güncelleniyor — hiçbir başka servis/endpoint bu alana doğrudan yazmıyor
 - [ ] İlgili testler yazıldı ve geçiyor
 
-**Bağımlılıklar:** Faz 9
+**Not (Faz 12'den taşındı, ZORUNLU):** Faz 12'de `Product.stock_quantity` bilinçli olarak salt-okunur bırakıldı (`ProductUpdateRequest`'te alan hiç yok, `models/product.py`'de modül-üstü yorum mevcut — bkz. `docs/product-management.md`). Bu fazın temel görevi budur: `stock_quantity`'yi gerçek stok hareketleriyle **transaction içinde senkronize etmek**. `product_service.py::update_product()` bu alana hâlâ dokunmamalı; tüm stok değişiklikleri sadece `stock_service.py` üzerinden, `StockMovement` kaydı ile birlikte gerçekleşmelidir.
+
+**Bağımlılıklar:** Faz 12
 
 ---
 
@@ -463,7 +485,9 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 **Not (Faz 10'dan taşındı, ADR-023):** `GET /customers/{id}/summary` endpoint'i burada eklenecek: toplam sipariş sayısı, son sipariş tarihi, favori ürünler (en çok sipariş edilen ürün) — sorgu zamanında `JOIN`/aggregate ile hesaplanır, `Customer` tablosunda denormalize edilmez.
 
-**Bağımlılıklar:** Faz 11, Faz 13
+**Not (Faz 12'den taşındı, AÇIK KARAR):** Sipariş kalemleri `Product.sales_price`'a nasıl referans verecek — sipariş anındaki fiyatın bir **anlık görüntüsü (snapshot)** olarak sipariş kalemine kopyalanması mı, yoksa `Product`'a canlı bir referans (`product_id`) tutup fiyatı her seferinde oradan okumak mı — bu fazda netleştirilmemiş bir **AÇIK KARAR**dır. Gerekçe: eğer canlı referans seçilirse, bir ürünün fiyatı sonradan değiştirildiğinde geçmiş siparişlerin tutarı da (yanlışlıkla) değişebilir; bu genelde ticaret sistemlerinde istenmeyen bir davranıştır (bir faturanın tutarı zamanla "kaymamalı"). Muhtemel doğru çözüm fiyat anlık görüntüsüdür (sipariş kalemine `unit_price` olarak kopyalanır), ama bu Faz 14'ün gerçek master promptu geldiğinde kesinleştirilecektir — şimdiden tek taraflı karara bağlanmamıştır (bkz. `CLAUDE.md` 4.7).
+
+**Bağımlılıklar:** Faz 11, Faz 12
 
 ---
 
@@ -524,6 +548,10 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 **Kabul Kriterleri:**
 - [ ] Stok hareketleri sipariş akışıyla uçtan uca entegre
 - [ ] İlgili testler yazıldı ve geçiyor
+
+**Not (Faz 12'den taşındı):** Düşük stok uyarı eşiği için gerçek API zaten hazır — `GET /products/low-stock` (Faz 12, `stock_quantity <= min_stock_level AND is_active`, tenant-scoped). İleride bir operasyon dashboard'u kurulduğunda "düşük stok" kartı bu endpoint'i doğrudan kullanabilir; bu fazda ayrıca bir endpoint icat edilmeyecek.
+
+**AÇIK/BEKLEYEN — kapsam çakışması notu:** Faz 12'nin gerçek master promptu, stok hareketlerinin (`StockMovement`, `stock_quantity`'nin transaction içinde senkronizasyonu) Faz 13'te ("Stok Hareketleri" olarak yeniden adlandırıldı) ele alınacağını netleştirdi — bkz. yukarıdaki Faz 13. Bu, bu fazın (Faz 16, eski adıyla da "Stok Takibi ve Hareketleri") başlığıyla örtüşüyor. Bu çakışma şimdiden tek taraflı çözülmemiştir; Faz 16'nın gerçek master promptu geldiğinde (muhtemelen bu fazın kapsamı dashboard/raporlama tarafına kayacak, zira Faz 13 zaten stok hareketlerini kapsayacak) netleştirilecektir.
 
 **Bağımlılıklar:** Faz 13, Faz 15
 

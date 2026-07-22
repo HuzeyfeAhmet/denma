@@ -1,7 +1,17 @@
+from src.models.category import Category
 from src.models.company import Company
 from src.models.customer import Customer
+from src.models.product import Product
 from src.models.role import Role
 from src.models.subscriber_history import SubscriberNumberHistory
 from src.models.user import User
 
-__all__ = ["Company", "Customer", "Role", "SubscriberNumberHistory", "User"]
+__all__ = [
+    "Category",
+    "Company",
+    "Customer",
+    "Product",
+    "Role",
+    "SubscriberNumberHistory",
+    "User",
+]

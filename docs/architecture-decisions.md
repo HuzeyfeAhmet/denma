@@ -261,3 +261,25 @@ Yeni bir mimari karar gerektiğinde buraya yeni bir ADR eklenir, numaralandırma
 `GET /customers/search`'e `subscriber_number` parametresi eklendi; `phone` ile birlikte gönderilirse **`subscriber_number` önceliklidir** (proje tanımındaki AI akışı önce abone numarasını soruyor, daha kesin bir eşleşme).
 
 **Consequences:** `list_subscriber_history()` sorgusu dikkatli yazılmalıdır: sadece `previous_customer_id == X` ile filtrelemek, bir devrin İKİ kaydının da aynı `previous_customer_id`'yi taşıması nedeniyle yanlışlıkla karşı tarafın kaydını da döndürür — `customer_id IS NULL` şartı eklenerek bu düzeltildi (review sırasında yazılan testle bulunan gerçek bir bug, bkz. `docs/subscriber-system.md`). `(company_id, subscriber_number)` unique constraint'i `NULL` değerleri kapsamaz (PostgreSQL'in standart davranışı) — birden fazla müşteri abone numarasız kalabilir.
+
+---
+
+## ADR-025: Para Alanları İçin Numeric/Decimal Kullanımı
+
+**Context:** Faz 12'de `Product` modeline `sales_price`/`purchase_price` (satış/alış fiyatı) eklendi. Bu tür parasal alanlar için Python/SQLAlchemy'de en kolay seçenek `Float`/`float` gibi görünse de, IEEE-754 kayan noktalı sayı temsili ondalık kesirleri (özellikle 0.1, 0.2, 0.3 gibi değerleri) tam olarak temsil edemez. Örnek: Python'da `0.1 + 0.2 == 0.30000000000000004` — `0.3`'e değil. Bir ticaret/faturalama sisteminde, binlerce sipariş kalemi toplanırken bu tür mikro-hatalar birikip fiili banka/kasa mutabakatıyla uyuşmayan tutarlara yol açabilir; bu kabul edilemez bir risktir.
+
+**Decision:** Tüm parasal alanlar (`sales_price`, `purchase_price` ve ileride eklenecek her fiyat/tutar alanı — sipariş toplamı, ödeme tutarı, komisyon vb.) veritabanı seviyesinde `Numeric(10, 2)` (SQLAlchemy `Numeric`, PostgreSQL `numeric(10,2)`), Python tarafında `Decimal` (`decimal.Decimal`) olarak temsil edilir. `Float`/`float` parasal hiçbir alanda kullanılmaz. Pydantic şemalarında da alan tipi `Decimal` olarak tanımlanır (`ge=0` kısıtıyla birlikte); JSON serileştirmede tutarlı bir string temsil (örn. `"45.50"`) elde edilir, kayan nokta yuvarlama belirsizliği API sözleşmesine hiç sızmaz.
+
+`Numeric(10, 2)`: toplam 10 basamak, 2'si ondalık — yani en fazla `99999999.99` (yaklaşık 100 milyon TL) değerine kadar hatasız temsil eder; bu fazın ürün fiyatları için fazlasıyla yeterlidir. Ayrıca `sales_price >= 0` bir `CheckConstraint` ile veritabanı seviyesinde de zorlanır (bkz. `models/product.py`) — sadece Pydantic seviyesinde değil, ORM'i atlayan ham bir SQL de negatif fiyat yazamaz.
+
+**Consequences:** Bu karar geriye dönük olarak `Product` ile sınırlı değildir — Faz 14'te (Sipariş Yönetimi) eklenecek sipariş kalemi/toplam alanları ve sonraki fazlardaki her parasal alan bu ADR'ye uymak zorundadır; yeni bir parasal alan `Float` olarak yazılırsa bu bir kod incelemesi bulgusu (review finding) sayılır. `docs/coding-standards.md`'ye bu kural bir madde olarak eklenmiştir.
+
+---
+
+## ADR-026: Operator Rolüne `product.read` İzni (Düzeltme Notu)
+
+**Context:** Faz 6 seed data'sında `operator` rolüne `product.view` izni verilmişti. Faz 10'da (bkz. ADR-021) `resource.read`/`resource.create`/`resource.manage` adlandırma kuralı netleşti ve bu, `customer.view` → `customer.read` şeklinde düzeltildi; ancak Faz 6'daki `product.view` o sırada henüz kullanılan bir endpoint'e bağlı olmadığından gözden kaçmış ve düzeltilmemişti. Faz 12'de `GET /products` gerçek bir endpoint haline gelince bu tutarsızlık ortaya çıktı.
+
+**Decision:** Veri migration'ı (`ac2e0d37d232`) ile: `operator` rolünden `product.view` **kaldırıldı**, yerine `product.read` eklendi. `firma_admini`, zaten sahip olduğu `product.manage`'e ek olarak `product.read`'i de aldı (`require_permission` tam string eşleşmesi yaptığı için "manage" izni "read" isteğini otomatik kapsamıyor — bkz. ADR-021'deki aynı gerekçe).
+
+**Consequences:** `POST /products`, `PATCH /products/{id}`, `PATCH /products/{id}/deactivate`, tüm `/categories` endpoint'leri → `product.manage` (sadece `firma_admini`). `GET /products`, `GET /products/{id}`, `GET /products/low-stock` → `product.read` (`operator` + `firma_admini`). Bu, ADR-021'deki üçlü izin desenini (read/create/manage) genişletmeden, ürün alanında sadece `read`/`manage` ikilisiyle uygular — operatörün ürün *oluşturma* ihtiyacı proje tanımında belirtilmediği için `product.create` ayrı bir izin olarak eklenmemiştir.
