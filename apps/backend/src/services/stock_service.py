@@ -1,0 +1,105 @@
+from __future__ import annotations
+
+import uuid
+from typing import Literal
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.core.exceptions import ConflictError, NotFoundError
+from src.core.tenant import apply_tenant_scope
+from src.models.product import Product
+from src.models.stock_movement import StockMovement
+from src.models.user import User
+
+_INSUFFICIENT_STOCK_MESSAGE = "Yetersiz stok: mevcut stoktan fazla cikis yapilamaz."
+
+
+async def record_stock_movement(
+    db: AsyncSession,
+    product_id: uuid.UUID,
+    movement_type: Literal["in", "out"],
+    quantity: int,
+    current_user: User,
+    *,
+    reference_type: str | None = None,
+    reference_id: uuid.UUID | None = None,
+    note: str | None = None,
+) -> StockMovement:
+    """`Product.stock_quantity`'yi guncellemenin TEK mesru yolu.
+
+    Urun satiri `SELECT ... FOR UPDATE` ile kilitlenerek okunur — bu ATLANAMAZ
+    bir gereksinimdir. Gerekce: iki eszamanli istek (orn. iki farkli siparis
+    ayni anda ayni urunun son 1 adedini dusurmeye calisirsa) kilit olmadan
+    ikisi de ayni `stock_quantity`'yi okuyup dusurebilir, sonuc tutarsiz
+    (hatta negatif) bir deger olurdu. `FOR UPDATE`, ikinci istegin birincinin
+    transaction'i commit/rollback olana kadar bu satirda BEKLEMESINI saglar
+    (bkz. docs/stock-management.md, tests/test_stock_concurrency.py).
+    """
+    stmt = apply_tenant_scope(
+        select(Product).where(Product.id == product_id), Product, current_user
+    ).with_for_update()
+    product = (await db.execute(stmt)).scalar_one_or_none()
+    if product is None:
+        raise NotFoundError("Urun bulunamadi.")
+
+    previous_quantity = product.stock_quantity
+
+    if movement_type == "out":
+        if previous_quantity - quantity < 0:
+            # Negatif stok/backorder desteklenmez (AÇIK KARAR, bkz.
+            # docs/architecture-decisions.md) — bir su/tup bayii fiziksel
+            # stoğu olmayan bir urunu teslim edemez.
+            raise ConflictError(_INSUFFICIENT_STOCK_MESSAGE)
+        new_quantity = previous_quantity - quantity
+    else:
+        new_quantity = previous_quantity + quantity
+
+    product.stock_quantity = new_quantity
+
+    movement = StockMovement(
+        company_id=current_user.company_id,
+        product_id=product.id,
+        movement_type=movement_type,
+        quantity=quantity,
+        previous_quantity=previous_quantity,
+        new_quantity=new_quantity,
+        reference_type=reference_type,
+        reference_id=reference_id,
+        note=note,
+        changed_by_user_id=current_user.id,
+    )
+    db.add(movement)
+
+    await db.commit()
+    await db.refresh(movement)
+    return movement
+
+
+async def list_stock_movements(
+    db: AsyncSession,
+    current_user: User,
+    product_id: uuid.UUID,
+    *,
+    limit: int = 50,
+    offset: int = 0,
+) -> list[StockMovement]:
+    # Urunun bu firmaya ait oldugunu dogrular (404 tenant-scoped kontrolu).
+    product_stmt = apply_tenant_scope(
+        select(Product.id).where(Product.id == product_id), Product, current_user
+    )
+    if (await db.execute(product_stmt)).scalar_one_or_none() is None:
+        raise NotFoundError("Urun bulunamadi.")
+
+    stmt = (
+        apply_tenant_scope(
+            select(StockMovement).where(StockMovement.product_id == product_id),
+            StockMovement,
+            current_user,
+        )
+        .order_by(StockMovement.created_at)
+        .limit(limit)
+        .offset(offset)
+    )
+    result = await db.execute(stmt)
+    return list(result.scalars().all())

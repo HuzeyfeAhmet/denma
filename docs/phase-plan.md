@@ -444,23 +444,34 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 ## FAZ 13 — Stok Hareketleri
 
-**Durum:** ⬜ Başlanmadı
+**Durum:** ✅ Tamamlandı
 
 **Kapsam:**
-- `StockMovement` modeli (giriş/çıkış hareketleri, `TenantScopedBase`, immutable denetim izi — Faz 11'deki `SubscriberNumberHistory` deseniyle tutarlı)
-- `services/stock_service.py` — `Product.stock_quantity`'yi **SADECE bu servis, transaction içinde** günceller (bkz. not)
-- Stok giriş/çıkış endpoint'leri, sipariş onaylandığında otomatik düşüm için altyapı (fiili sipariş entegrasyonu Faz 15'te)
+- `StockMovement` modeli (giriş/çıkış hareketleri, `TenantScopedBase`, immutable denetim izi — Faz 11'deki `SubscriberNumberHistory` deseniyle tutarlı), generic `reference_type`/`reference_id` çifti (ADR-027, `Order` henüz yok — ileri referans sorunundan kaçınmak için)
+- `services/stock_service.py::record_stock_movement()` — `Product.stock_quantity`'yi **SADECE bu servis, transaction içinde ve `SELECT ... FOR UPDATE` satır kilidiyle** günceller
+- `POST/GET /products/{id}/stock-movements` — `reference_type`/`reference_id` dışa açık API'den kabul edilmiyor, her zaman `"manual"`/`None`
+- Negatif stok/backorder yasağı: yetersiz stokta çıkış `409` ile reddediliyor, `stock_quantity` değişmiyor (ADR-028)
+- `stock.manage`/`stock.read` izinleri seed data'ya eklendi (`d3f9a1c4b6e2`) — Faz 6'daki hatalı `stock.view` de bu migration'la düzeltildi (`stock.read`'e dönüştürüldü)
+- `docs/stock-management.md`, ADR-027, ADR-028
 
 **Kapsam Dışı:**
-- `Product`/`Category` modelleri — **Faz 12'de tamamlandı**, bu fazda tekrar oluşturulmayacak
-- Sipariş akışıyla fiili entegrasyon (durum makinesi Faz 15'in konusu)
+- `Product`/`Category` modelleri — **Faz 12'de tamamlandı**, bu fazda tekrar oluşturulmadı
+- Sipariş modülü ve sipariş akışıyla fiili entegrasyon (Faz 14/15'in konusu) — bu fazda sadece manuel stok girişi/çıkışı (mal kabul, sayım düzeltmesi, hasar/kayıp) ele alındı
+- Negatif stok/backorder desteği — bilinçli olarak eklenmedi (ADR-028, AÇIK KARAR değil, kapatılmış bir karar)
 
 **Kabul Kriterleri:**
-- [ ] `StockMovement` modeli mevcut, her hareket kalıcı bir kayıt bırakıyor
-- [ ] `Product.stock_quantity` sadece `stock_service.py` üzerinden, transaction içinde güncelleniyor — hiçbir başka servis/endpoint bu alana doğrudan yazmıyor
-- [ ] İlgili testler yazıldı ve geçiyor
+- [x] `StockMovement` modeli mevcut, `reference_type`/`reference_id` generic tasarımı doğru (ADR-027), her hareket kalıcı bir kayıt bırakıyor
+- [x] `record_stock_movement()` `FOR UPDATE` satır kilidi kullanıyor (`apply_tenant_scope(...).with_for_update()`) — `Product.stock_quantity`'yi güncelleyen **tek** yol bu fonksiyon, `product_service.py::update_product()` bu alana hâlâ dokunmuyor
+- [x] Yetersiz stokta çıkış `409 Conflict` ile reddediliyor, `stock_quantity` değişmiyor (transaction rollback, hiçbir `StockMovement` kaydı yazılmıyor) — canlı ve otomatik test edildi
+- [x] `POST /products/{id}/stock-movements` dışarıdan `reference_type`/`reference_id` kabul etmiyor — gönderilse bile yok sayılıp `"manual"`/`None` olarak kaydediliyor (test edildi)
+- [x] `stock.manage`/`stock.read` izinleri seed data'ya eklendi (`operator` + `firma_admini`, ikisi de tam yetkili — müşteri/ürün modüllerinden farklı bir desen, gerekçe `docs/stock-management.md`'de); Faz 6'daki hatalı `stock.view` düzeltildi
+- [x] 6 test dosyası (`test_stock_movement_in`, `test_stock_movement_out`, `test_stock_insufficient`, `test_stock_concurrency`, `test_stock_history_isolation`, `test_stock_permissions`) mevcut, gerçek PostgreSQL'e karşı 14/14 test geçti; **`test_stock_concurrency.py` iki ayrı senaryoyla (2 ve 10 eşzamanlı istek) `FOR UPDATE` kilidinin gerçekten çalıştığını kanıtladı** — hiçbir koşuda `stock_quantity` negatife düşmedi; tam regresyon paketi (`APP_ENV=test uv run pytest -v`) 171/171 geçti
+- [x] `docs/stock-management.md` Bölüm 7'deki tüm zorunlu içeriği barındırıyor (şema, `FOR UPDATE` gerekçesi somut senaryoyla, negatif stok yasağı, Faz 14/16 notları)
+- [x] Sipariş modülü, negatif stok/backorder desteği yazılmadı
+- [x] **Canlı akış kanıtlandı**: 100 adet giriş → `stock_quantity=100` → 30 adet çıkış → `stock_quantity=70` → mevcut stoktan fazla (999) çıkış denemesi → `409`, `stock_quantity` hâlâ `70` → `GET .../stock-movements` tam geçmişi (2 kayıt) doğru döndü
+- [x] `phase/faz-13-stok-sistemi` branch'inde çalışıldı, commit atıldı, `main`'e merge edildi
 
-**Not (Faz 12'den taşındı, ZORUNLU):** Faz 12'de `Product.stock_quantity` bilinçli olarak salt-okunur bırakıldı (`ProductUpdateRequest`'te alan hiç yok, `models/product.py`'de modül-üstü yorum mevcut — bkz. `docs/product-management.md`). Bu fazın temel görevi budur: `stock_quantity`'yi gerçek stok hareketleriyle **transaction içinde senkronize etmek**. `product_service.py::update_product()` bu alana hâlâ dokunmamalı; tüm stok değişiklikleri sadece `stock_service.py` üzerinden, `StockMovement` kaydı ile birlikte gerçekleşmelidir.
+**Not (Faz 12'den taşındı, ZORUNLU — bu fazda kapatıldı):** Faz 12'de `Product.stock_quantity` bilinçli olarak salt-okunur bırakılmıştı. Bu fazın temel görevi buydu: `stock_quantity`'yi gerçek stok hareketleriyle **transaction içinde, satır kilidiyle** senkronize etmek — tamamlandı.
 
 **Bağımlılıklar:** Faz 12
 
@@ -487,7 +498,9 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 **Not (Faz 12'den taşındı, AÇIK KARAR):** Sipariş kalemleri `Product.sales_price`'a nasıl referans verecek — sipariş anındaki fiyatın bir **anlık görüntüsü (snapshot)** olarak sipariş kalemine kopyalanması mı, yoksa `Product`'a canlı bir referans (`product_id`) tutup fiyatı her seferinde oradan okumak mı — bu fazda netleştirilmemiş bir **AÇIK KARAR**dır. Gerekçe: eğer canlı referans seçilirse, bir ürünün fiyatı sonradan değiştirildiğinde geçmiş siparişlerin tutarı da (yanlışlıkla) değişebilir; bu genelde ticaret sistemlerinde istenmeyen bir davranıştır (bir faturanın tutarı zamanla "kaymamalı"). Muhtemel doğru çözüm fiyat anlık görüntüsüdür (sipariş kalemine `unit_price` olarak kopyalanır), ama bu Faz 14'ün gerçek master promptu geldiğinde kesinleştirilecektir — şimdiden tek taraflı karara bağlanmamıştır (bkz. `CLAUDE.md` 4.7).
 
-**Bağımlılıklar:** Faz 11, Faz 12
+**Not (Faz 13'ten taşındı, ZORUNLU):** Sipariş oluşturma/iptal akışı, `record_stock_movement(movement_type="out", reference_type="order_fulfillment", reference_id=order.id, ...)` çağıracak (bkz. `docs/stock-management.md`, ADR-027/ADR-028). Yetersiz stok durumunda (Faz 13'teki `409 Conflict`) sipariş oluşturulamayacak; bu ham hatayı olduğu gibi göstermek yerine, sipariş akışı bunu yakalayıp kullanıcıya net bir şekilde ("bu üründen yeterli stok yok") bildirmelidir.
+
+**Bağımlılıklar:** Faz 11, Faz 12, Faz 13
 
 ---
 
@@ -551,7 +564,9 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 **Not (Faz 12'den taşındı):** Düşük stok uyarı eşiği için gerçek API zaten hazır — `GET /products/low-stock` (Faz 12, `stock_quantity <= min_stock_level AND is_active`, tenant-scoped). İleride bir operasyon dashboard'u kurulduğunda "düşük stok" kartı bu endpoint'i doğrudan kullanabilir; bu fazda ayrıca bir endpoint icat edilmeyecek.
 
-**AÇIK/BEKLEYEN — kapsam çakışması notu:** Faz 12'nin gerçek master promptu, stok hareketlerinin (`StockMovement`, `stock_quantity`'nin transaction içinde senkronizasyonu) Faz 13'te ("Stok Hareketleri" olarak yeniden adlandırıldı) ele alınacağını netleştirdi — bkz. yukarıdaki Faz 13. Bu, bu fazın (Faz 16, eski adıyla da "Stok Takibi ve Hareketleri") başlığıyla örtüşüyor. Bu çakışma şimdiden tek taraflı çözülmemiştir; Faz 16'nın gerçek master promptu geldiğinde (muhtemelen bu fazın kapsamı dashboard/raporlama tarafına kayacak, zira Faz 13 zaten stok hareketlerini kapsayacak) netleştirilecektir.
+**Not (Faz 13'ten taşındı):** Dashboard'daki stok kartları hem `GET /products/low-stock` (Faz 12) hem Faz 13'teki `GET /products/{id}/stock-movements` hareket geçmişini kullanabilir (örn. "son 7 günde en çok hareket gören ürünler" gibi bir özet için).
+
+**AÇIK/BEKLEYEN — kapsam çakışması notu:** Faz 12'nin gerçek master promptu, stok hareketlerinin (`StockMovement`, `stock_quantity`'nin transaction içinde senkronizasyonu) Faz 13'te ("Stok Hareketleri" olarak yeniden adlandırıldı) ele alınacağını netleştirdi — bkz. yukarıdaki Faz 13, artık `✅ Tamamlandı`. Bu, bu fazın (Faz 16, eski adıyla da "Stok Takibi ve Hareketleri") başlığıyla örtüşüyor. Bu çakışma şimdiden tek taraflı çözülmemiştir; Faz 16'nın gerçek master promptu geldiğinde (muhtemelen bu fazın kapsamı dashboard/raporlama tarafına kayacak, zira Faz 13 zaten stok hareketlerini kapsıyor) netleştirilecektir.
 
 **Bağımlılıklar:** Faz 13, Faz 15
 

@@ -283,3 +283,23 @@ Yeni bir mimari karar gerektiğinde buraya yeni bir ADR eklenir, numaralandırma
 **Decision:** Veri migration'ı (`ac2e0d37d232`) ile: `operator` rolünden `product.view` **kaldırıldı**, yerine `product.read` eklendi. `firma_admini`, zaten sahip olduğu `product.manage`'e ek olarak `product.read`'i de aldı (`require_permission` tam string eşleşmesi yaptığı için "manage" izni "read" isteğini otomatik kapsamıyor — bkz. ADR-021'deki aynı gerekçe).
 
 **Consequences:** `POST /products`, `PATCH /products/{id}`, `PATCH /products/{id}/deactivate`, tüm `/categories` endpoint'leri → `product.manage` (sadece `firma_admini`). `GET /products`, `GET /products/{id}`, `GET /products/low-stock` → `product.read` (`operator` + `firma_admini`). Bu, ADR-021'deki üçlü izin desenini (read/create/manage) genişletmeden, ürün alanında sadece `read`/`manage` ikilisiyle uygular — operatörün ürün *oluşturma* ihtiyacı proje tanımında belirtilmediği için `product.create` ayrı bir izin olarak eklenmemiştir.
+
+---
+
+## ADR-027: Stok Hareketi Referans Tasarımı — `reference_type`/`reference_id` (Generic Çift)
+
+**Context:** Faz 13'te `StockMovement` modeli, bir stok hareketinin "neden" oluştuğunu (manuel giriş, sipariş karşılama, sayım düzeltmesi vb.) kaydetmek zorunda. En doğal çözüm gibi görünen yaklaşım, `Order` tablosuna doğrudan bir `order_id` foreign key'i eklemek olurdu — ama `Order` modeli bu fazda henüz yok (Faz 14'te gelecek). Bu, bir **ileri referans (forward reference)** sorunu yaratır: henüz var olmayan bir tabloya işaret eden bir sütun yazılamaz, ve Faz 13'ün Faz 14'ü beklemesi (veya Faz 14'ün gelişinde `StockMovement`'a geriye dönük bir migration ile FK eklenmesi) kabul edilebilir bir bağımlılık değil — bu projedeki fazlar birbirinden mümkün olduğunca bağımsız, kendi başına tamamlanabilir olmalı (bkz. `CLAUDE.md` 4.3 "Her faz kendi kapsamı dışına taşmaz").
+
+**Decision:** `StockMovement`'a generic bir referans çifti eklendi: `reference_type` (String, nullable — örn. `"manual"`, `"order_fulfillment"`, `"initial_stock"`) ve `reference_id` (UUID, nullable). Bu alanlar arasında **gerçek bir veritabanı foreign key constraint'i yoktur** — sadece uygulama katmanında anlamlı bir sözleşmedir. Faz 14'te sipariş karşılama akışı `reference_type="order_fulfillment"`, `reference_id=<order.id>` ile kayıt yazacak.
+
+**Consequences:** Veritabanı seviyesinde referans bütünlüğü (örn. bir `Order` silinirse `StockMovement.reference_id`'nin de tutarlı kalması) bu tasarımla **garanti edilmez** — bu bilinçli bir esneklik/basitlik tercihidir, `StockMovement` kayıtları zaten hiçbir zaman silinmez (immutable audit trail) ve `Order` da hard-delete edilmeyecek (proje geneli "hard delete yok" prensibi, bkz. Faz 9). `POST /products/{id}/stock-movements` dışa açık API'sinden bu alanlar **hiç kabul edilmez** (`StockMovementCreateRequest`'te tanımlı değil) — sadece `record_stock_movement()`'in doğrudan Python fonksiyon çağrısı olarak (HTTP katmanını atlayarak) kullanacağı iç parametrelerdir; aksi halde dışarıdan sahte bir `reference_id` ile denetim izi kirletilebilirdi.
+
+---
+
+## ADR-028: Negatif Stok / Backorder Desteği Yasağı
+
+**Context:** Faz 13'te `record_stock_movement()` bir "çıkış" (`out`) hareketi işlerken, mevcut `stock_quantity`'den daha fazla bir miktar talep edilirse ne olacağına karar vermek gerekiyordu: işlemi reddetmek mi, yoksa stoğu negatife düşürüp bunu bir "eksi bakiye"/backorder olarak mı kabul etmek?
+
+**Decision:** Stok asla eksiye düşürülemez. `previous_quantity - quantity < 0` olacaksa işlem `409 Conflict` ile reddedilir, `stock_quantity` **değişmeden kalır** (transaction rollback — hiçbir `StockMovement` kaydı yazılmaz). "Eksi stoka izin ver" gibi bir esneklik/flag bu fazda **eklenmemiştir**.
+
+**Consequences:** Proje tanımında backorder/ön sipariş kavramı hiçbir yerde geçmiyor; bir su/tüp bayii fiziksel olarak elinde olmayan bir ürünü teslim edemez — negatif bir "stok" sayısı gerçek dünyada hiçbir durumu temsil etmez, sadece veri tutarsızlığıdır. Faz 14'te sipariş oluşturma akışı bu kısıtla karşılaştığında (yetersiz stok, 409), siparişi oluşturmadan önce kullanıcıyı net bir şekilde uyaracak — ham `409`'u olduğu gibi göstermek yerine anlamlı bir hata mesajına çevirecektir (bkz. `docs/phase-plan.md` Faz 14 notu, `docs/stock-management.md`).

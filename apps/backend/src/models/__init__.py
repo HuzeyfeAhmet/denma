@@ -3,6 +3,7 @@ from src.models.company import Company
 from src.models.customer import Customer
 from src.models.product import Product
 from src.models.role import Role
+from src.models.stock_movement import StockMovement
 from src.models.subscriber_history import SubscriberNumberHistory
 from src.models.user import User
 
@@ -12,6 +13,7 @@ __all__ = [
     "Customer",
     "Product",
     "Role",
+    "StockMovement",
     "SubscriberNumberHistory",
     "User",
 ]
