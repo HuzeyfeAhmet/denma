@@ -526,7 +526,7 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 - Sipariş durum makinesinin **panel/UI tarafı** ve rol bazlı geçiş yetkilendirmesi (hangi rol hangi geçişi yapabilir)
 
 **Kapsam Dışı:**
-- Teslimatçı atama detayları (Faz 17/19)
+- Teslimatçı atama detayları (Faz 19 — Teslimatçı Sistemi)
 
 **Kabul Kriterleri:**
 - [ ] Durum geçişleri kurallara uygun şekilde uçtan uca çalışıyor
@@ -587,46 +587,9 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 ---
 
-## FAZ 17 — Teslimat Yönetimi
+> **Faz 17–21 kanonik numaralandırma (kullanıcı kararı):** Bu blok, kullanıcının belirlediği kanonik sıraya göre düzenlenmiştir: **Faz 17 = Finans Modülü, Faz 18 = Gün Sonu Raporu, Faz 19 = Teslimatçı Sistemi, Faz 20 = Teslimat Mobil Ekranı, Faz 21 = Acil Sipariş Sistemi**. Ön-taslaktaki eski sıralama (17=Teslimat, 19=Finans) terk edilmiştir; bundan sonraki her master prompt bu numaralandırmayı esas alır. Bu düzeltme, Faz 14 master prompt'unun varsaydığı numaralandırmayla (Finans=17, Teslimatçı=19) da örtüşür — dolayısıyla Faz 14'te eklenen finans/teslimatçı notları artık kendi fazlarında, ek "numara notu" olmadan durur.
 
-**Durum:** ⬜ Başlanmadı
-
-**Kapsam:**
-- `Delivery` modeli, teslimatçıya atama, rota/sıralama
-- Teslimat durum güncelleme endpoint'leri
-
-**Kapsam Dışı:**
-- Teslimatçı mobil arayüz API detayları (Faz 18)
-
-**Kabul Kriterleri:**
-- [ ] Teslimat atama ve durum güncelleme uçtan uca çalışıyor
-- [ ] İlgili testler yazıldı ve geçiyor
-
-**Not (Faz 14'ten taşındı):** `Order.deliverer_id` alanı Faz 14'te şema seviyesinde eklendi ama atama iş akışı (kim kime nasıl atanır) bu fazın konusu. Ayrıca `teslimatci` rolündeki eski `order.view` izni Faz 14'te bilinçli olarak `order.read`'e **dönüştürülmedi** — teslimatçının tüm firma siparişlerini değil SADECE kendi atanmış siparişlerini görmesi gerektiği için, bu izin/görünürlük kuralı bu fazda tasarlanacak (bkz. `docs/order-management.md` "Faz 17'ye Not", migration `a1b2c3d4e5f6`). **Numara notu:** Faz 14 master prompt'u bu içeriği "Faz 19'a not" olarak numaralandırmıştı; içeriğe göre doğru faz teslimat fazı (bu plandaki Faz 17) olduğu için buraya eklendi.
-
-**Bağımlılıklar:** Faz 15
-
----
-
-## FAZ 18 — Teslimatçı Mobil Arayüz Backend API
-
-**Durum:** ⬜ Başlanmadı
-
-**Kapsam:**
-- Teslimatçıya özel, mobil-optimize API uç noktaları (görev listesi, konum güncelleme, teslim onayı)
-
-**Kapsam Dışı:**
-- Frontend implementasyonu (Faz 22+)
-
-**Kabul Kriterleri:**
-- [ ] Teslimatçı API'leri rol bazlı yetkilendirmeyle uçtan uca çalışıyor
-- [ ] İlgili testler yazıldı ve geçiyor
-
-**Bağımlılıklar:** Faz 17
-
----
-
-## FAZ 19 — Finans Modülü
+## FAZ 17 — Finans Modülü
 
 **Durum:** ⬜ Başlanmadı
 
@@ -641,13 +604,13 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 - [ ] Fatura/cari hesap CRUD uçtan uca çalışıyor
 - [ ] İlgili testler yazıldı ve geçiyor
 
-**Not (Faz 14'ten taşındı, ADR-029 — ZORUNLU):** Finans/ciro hesaplamaları, `delivered` durumundaki siparişlerin `OrderItem.unit_price_snapshot * quantity` toplamları üzerinden yapılacak — `Product.sales_price`'ın **güncel** değeri ASLA kullanılmayacak, sipariş anındaki **snapshot** kullanılacak. Böylece bir ürünün fiyatı sonradan değişse bile geçmiş ciro sabit kalır (bkz. `docs/order-management.md` "Faz 19'a Not", `docs/architecture-decisions.md` ADR-029). **Numara notu:** Faz 14 master prompt'u bu içeriği "Faz 17'ye not" olarak numaralandırmıştı; içeriğe göre doğru faz finans fazı (bu plandaki Faz 19) olduğu için buraya eklendi.
+**Not (Faz 14'ten taşındı, ADR-029 — ZORUNLU):** Finans/ciro hesaplamaları, `delivered` durumundaki siparişlerin `OrderItem.unit_price_snapshot * quantity` toplamları üzerinden yapılacak — `Product.sales_price`'ın **güncel** değeri ASLA kullanılmayacak, sipariş anındaki **snapshot** kullanılacak. Böylece bir ürünün fiyatı sonradan değişse bile geçmiş ciro sabit kalır (bkz. `docs/order-management.md` "Faz 17'ye Not", `docs/architecture-decisions.md` ADR-029).
 
 **Bağımlılıklar:** Faz 15
 
 ---
 
-## FAZ 20 — Gün Sonu Raporları
+## FAZ 18 — Gün Sonu Raporu
 
 **Durum:** ⬜ Başlanmadı
 
@@ -662,7 +625,46 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 - [ ] Gün sonu raporu uçtan uca üretiliyor
 - [ ] İlgili testler yazıldı ve geçiyor
 
-**Bağımlılıklar:** Faz 16, Faz 19
+**Bağımlılıklar:** Faz 16, Faz 17
+
+---
+
+## FAZ 19 — Teslimatçı Sistemi
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- `Delivery` modeli, teslimatçıya atama, rota/sıralama
+- Teslimat durum güncelleme endpoint'leri
+
+**Kapsam Dışı:**
+- Teslimatçı mobil arayüz API detayları (Faz 20)
+
+**Kabul Kriterleri:**
+- [ ] Teslimat atama ve durum güncelleme uçtan uca çalışıyor
+- [ ] İlgili testler yazıldı ve geçiyor
+
+**Not (Faz 14'ten taşındı):** `Order.deliverer_id` alanı Faz 14'te şema seviyesinde eklendi ama atama iş akışı (kim kime nasıl atanır) bu fazın konusu. Ayrıca `teslimatci` rolündeki eski `order.view` izni Faz 14'te bilinçli olarak `order.read`'e **dönüştürülmedi** — teslimatçının tüm firma siparişlerini değil SADECE kendi atanmış siparişlerini görmesi gerektiği için, bu izin/görünürlük kuralı bu fazda tasarlanacak (bkz. `docs/order-management.md` "Faz 19'a Not", migration `a1b2c3d4e5f6`).
+
+**Bağımlılıklar:** Faz 15
+
+---
+
+## FAZ 20 — Teslimat Mobil Ekranı
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- Teslimatçıya özel, mobil-optimize API uç noktaları (görev listesi, konum güncelleme, teslim onayı)
+
+**Kapsam Dışı:**
+- Frontend implementasyonu (Faz 22+)
+
+**Kabul Kriterleri:**
+- [ ] Teslimatçı API'leri rol bazlı yetkilendirmeyle uçtan uca çalışıyor
+- [ ] İlgili testler yazıldı ve geçiyor
+
+**Bağımlılıklar:** Faz 19
 
 ---
 
@@ -671,7 +673,7 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 **Durum:** ⬜ Başlanmadı
 
 **Kapsam:**
-- Faz 16-20 arası (dashboard, finans, gün sonu, teslimat) toplu doğrulanır
+- Faz 16-20 arası (stok, finans, gün sonu, teslimatçı sistemi, teslimat mobil) toplu doğrulanır
 - Mobil ekran (teslimatçı arayüzü) gerçek tarayıcıda test edilir
 
 **Kapsam Dışı:**
@@ -686,7 +688,7 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 ---
 
-## FAZ 21 — Sipariş Önceliklendirme (Davranış/UI)
+## FAZ 21 — Acil Sipariş Sistemi
 
 **Durum:** ⬜ Başlanmadı
 

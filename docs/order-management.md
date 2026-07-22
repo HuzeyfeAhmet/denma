@@ -93,16 +93,14 @@ Proje tanımında "Operatör: sadece sipariş yönetebilir" dendiği için `oper
 
 Sipariş paneli bu fazdaki `GET /orders` filtrelerini (`status`, `priority`) doğrudan kullanacak; `PATCH /orders/{id}/status` panelin durum güncelleme butonlarının arkasındaki endpoint olacak. Durum makinesinin kuralları (geçerli geçişler) panelde hangi butonların aktif olacağını belirleyecek.
 
-## Faz 17'ye Not (Teslimat Yönetimi)
-
-`Order.deliverer_id` alanı bu fazda tanımlı ama atama iş akışı (kim kime nasıl atanır, teslimatçının SADECE kendi siparişlerini görmesi) Faz 17'de (Teslimat Yönetimi) kurulacak. Not: `teslimatci` rolündeki eski `order.view` izni bu fazda bilinçli olarak `order.read`'e dönüştürülMEDİ — teslimatçının tüm firma siparişlerini değil sadece kendi atanmış siparişlerini görmesi gerektiği için, bu izin teslimat fazında ayrıca ele alınacak (bkz. migration `a1b2c3d4e5f6` notu).
-
-## Faz 19'a Not (Finans Modülü)
+## Faz 17'ye Not (Finans Modülü)
 
 Finans/ciro hesaplamaları, `delivered` durumundaki siparişlerin `OrderItem.unit_price_snapshot * quantity` (yani `line_total`) toplamları üzerinden yapılacak — `Product.sales_price`'ın **güncel** değeri değil, **snapshot** kullanılacak (ADR-029). Bu, fiyat sonradan değişse bile geçmiş cironun sabit kalmasını garanti eder.
 
-> Not: Faz 14 master prompt'u bu iki notu sırasıyla "Faz 17 = finans" ve "Faz 19 = teslimatçı" olarak numaralandırmıştı; ancak bu projenin `docs/phase-plan.md`'sinde Faz 17 = Teslimat, Faz 19 = Finans'tır. Notlar burada **içeriğe göre** doğru faza eşlendi (finans notu Finans fazına, teslimatçı notu Teslimat fazına) — numara değil içerik esas alındı.
+## Faz 19'a Not (Teslimatçı Sistemi)
 
-## Faz 21'e Not
+`Order.deliverer_id` alanı bu fazda tanımlı ama atama iş akışı (kim kime nasıl atanır, teslimatçının SADECE kendi siparişlerini görmesi) Faz 19'da (Teslimatçı Sistemi) kurulacak. Not: `teslimatci` rolündeki eski `order.view` izni bu fazda bilinçli olarak `order.read`'e dönüştürülMEDİ — teslimatçının tüm firma siparişlerini değil sadece kendi atanmış siparişlerini görmesi gerektiği için, bu izin teslimatçı sistemi fazında ayrıca ele alınacak (bkz. migration `a1b2c3d4e5f6` notu).
+
+## Faz 21'e Not (Acil Sipariş Sistemi)
 
 `Order.priority` alanı (`normal`/`urgent`) bu fazda tanımlı ve `GET /orders?priority=urgent` ile filtrelenebiliyor; acil sipariş UI/davranışı (listede üstte gösterme, görsel alarm) Faz 21'de eklenecek — **şema değişikliği gerekmeyecek**.
