@@ -1,0 +1,67 @@
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from decimal import Decimal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from src.models.order import OrderPriority, OrderStatus
+
+
+class OrderItemInput(BaseModel):
+    product_id: uuid.UUID
+    quantity: int = Field(gt=0)
+
+
+class OrderCreateRequest(BaseModel):
+    customer_id: uuid.UUID
+    items: list[OrderItemInput] = Field(min_length=1)
+    priority: OrderPriority = OrderPriority.NORMAL
+    note: str | None = None
+    # None ise musterinin kayitli adresi kullanilir (bkz.
+    # docs/order-management.md, ADR "Siparis Anlik Goruntusu").
+    delivery_address: str | None = None
+
+
+class OrderUpdateRequest(BaseModel):
+    # Sadece status NEW veya CONFIRMED iken uygulanabilir (bkz.
+    # core/order_state_machine.py::EDITABLE_STATUSES) — servis katmani
+    # bunu zorlar, burada sadece alanlar tanimlidir.
+    delivery_address: str | None = None
+    note: str | None = None
+    deliverer_id: uuid.UUID | None = None
+
+
+class OrderStatusUpdateRequest(BaseModel):
+    status: OrderStatus
+
+
+class OrderItemResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    product_id: uuid.UUID
+    quantity: int
+    unit_price_snapshot: Decimal
+    line_total: Decimal
+    created_at: datetime
+
+
+class OrderResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    company_id: uuid.UUID
+    customer_id: uuid.UUID
+    status: str
+    priority: str
+    delivery_address: str
+    note: str | None
+    deliverer_id: uuid.UUID | None
+    created_via: str
+    delivered_at: datetime | None
+    cancelled_at: datetime | None
+    items: list[OrderItemResponse] = []
+    created_at: datetime
+    updated_at: datetime

@@ -1,0 +1,111 @@
+import uuid
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.core.database import get_db
+from src.core.dependencies import get_current_user, require_permission
+from src.models.order import OrderPriority, OrderStatus
+from src.models.user import User
+from src.schemas.order import (
+    OrderCreateRequest,
+    OrderResponse,
+    OrderStatusUpdateRequest,
+    OrderUpdateRequest,
+)
+from src.services import order_service
+
+router = APIRouter(prefix="/orders", tags=["orders"])
+
+
+@router.post(
+    "",
+    response_model=OrderResponse,
+    status_code=201,
+    dependencies=[Depends(require_permission("order.create"))],
+)
+async def create_order(
+    payload: OrderCreateRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await order_service.create_order(
+        db,
+        current_user,
+        customer_id=payload.customer_id,
+        items=payload.items,
+        priority=payload.priority,
+        note=payload.note,
+        delivery_address=payload.delivery_address,
+    )
+
+
+@router.get(
+    "",
+    response_model=list[OrderResponse],
+    dependencies=[Depends(require_permission("order.read"))],
+)
+async def list_orders(
+    status: OrderStatus | None = Query(default=None),
+    customer_id: uuid.UUID | None = Query(default=None),
+    priority: OrderPriority | None = Query(default=None),
+    created_from: datetime | None = Query(default=None),
+    created_to: datetime | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await order_service.list_orders(
+        db,
+        current_user,
+        status=status,
+        customer_id=customer_id,
+        priority=priority,
+        created_from=created_from,
+        created_to=created_to,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.get(
+    "/{order_id}",
+    response_model=OrderResponse,
+    dependencies=[Depends(require_permission("order.read"))],
+)
+async def get_order(
+    order_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await order_service.get_order(db, current_user, order_id)
+
+
+@router.patch(
+    "/{order_id}",
+    response_model=OrderResponse,
+    dependencies=[Depends(require_permission("order.manage"))],
+)
+async def update_order(
+    order_id: uuid.UUID,
+    payload: OrderUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await order_service.update_order(db, current_user, order_id, payload)
+
+
+@router.patch(
+    "/{order_id}/status",
+    response_model=OrderResponse,
+    dependencies=[Depends(require_permission("order.manage"))],
+)
+async def update_order_status(
+    order_id: uuid.UUID,
+    payload: OrderStatusUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await order_service.update_order_status(db, current_user, order_id, payload.status)

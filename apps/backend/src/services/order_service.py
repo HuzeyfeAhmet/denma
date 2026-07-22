@@ -1,0 +1,205 @@
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timezone
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from src.core.exceptions import ConflictError, NotFoundError, ValidationError
+from src.core.order_state_machine import EDITABLE_STATUSES, is_transition_allowed
+from src.core.tenant import apply_tenant_scope
+from src.models.customer import Customer
+from src.models.order import Order, OrderPriority, OrderStatus
+from src.models.order_item import OrderItem
+from src.models.user import User
+from src.schemas.order import OrderItemInput, OrderUpdateRequest
+from src.services import stock_service
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+async def _get_order_scoped(db: AsyncSession, current_user: User, order_id: uuid.UUID) -> Order:
+    stmt = apply_tenant_scope(
+        select(Order).where(Order.id == order_id).options(selectinload(Order.items)),
+        Order,
+        current_user,
+    )
+    order = (await db.execute(stmt)).scalar_one_or_none()
+    if order is None:
+        raise NotFoundError("Siparis bulunamadi.")
+    return order
+
+
+async def create_order(
+    db: AsyncSession,
+    current_user: User,
+    *,
+    customer_id: uuid.UUID,
+    items: list[OrderItemInput],
+    priority: OrderPriority,
+    note: str | None,
+    delivery_address: str | None,
+) -> Order:
+    """Siparisi ve tum kalemlerini TEK transaction'da olusturur; her kalem
+    icin stogu (Faz 13 `apply_stock_movement`, FOR UPDATE kilidiyle) dusurur.
+
+    NOT: `db.begin()` KULLANILMAZ — session zaten (require_permission ->
+    get_current_user'in calistirdigi sorgu yuzunden) autobegin ile bir
+    transaction'a sahiptir (bkz. Faz 11 notu, customer_service). Bunun yerine
+    tum yazmalar yapilir ve TEK bir `db.commit()` ile kapatilir; herhangi bir
+    kalemde hata (orn. yetersiz stok) olursa `db.rollback()` ile HICBIR
+    kalem/siparis kaydi kalmadan tamamen geri alinir — kismi siparis asla
+    olusmaz (bkz. tests/test_order_create_partial_failure.py).
+    """
+    customer_stmt = apply_tenant_scope(
+        select(Customer).where(Customer.id == customer_id), Customer, current_user
+    )
+    customer = (await db.execute(customer_stmt)).scalar_one_or_none()
+    if customer is None:
+        raise NotFoundError("Musteri bulunamadi.")
+
+    resolved_address = delivery_address if delivery_address is not None else customer.address
+    if not resolved_address:
+        raise ValidationError(
+            "Teslimat adresi gerekli: musterinin kayitli adresi yok, siparise adres girin."
+        )
+
+    order = Order(
+        company_id=current_user.company_id,
+        customer_id=customer.id,
+        status=OrderStatus.NEW,
+        priority=priority,
+        delivery_address=resolved_address,
+        note=note,
+    )
+    db.add(order)
+    await db.flush()  # order.id, OrderItem/StockMovement referansi icin gerekli
+
+    try:
+        for item in items:
+            product, _ = await stock_service.apply_stock_movement(
+                db,
+                item.product_id,
+                "out",
+                item.quantity,
+                current_user,
+                reference_type="order_fulfillment",
+                reference_id=order.id,
+            )
+            db.add(
+                OrderItem(
+                    company_id=current_user.company_id,
+                    order_id=order.id,
+                    product_id=product.id,
+                    quantity=item.quantity,
+                    unit_price_snapshot=product.sales_price,
+                )
+            )
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise
+
+    return await _get_order_scoped(db, current_user, order.id)
+
+
+async def list_orders(
+    db: AsyncSession,
+    current_user: User,
+    *,
+    status: OrderStatus | None = None,
+    customer_id: uuid.UUID | None = None,
+    priority: OrderPriority | None = None,
+    created_from: datetime | None = None,
+    created_to: datetime | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> list[Order]:
+    stmt = apply_tenant_scope(
+        select(Order).options(selectinload(Order.items)), Order, current_user
+    )
+    if status is not None:
+        stmt = stmt.where(Order.status == status)
+    if customer_id is not None:
+        stmt = stmt.where(Order.customer_id == customer_id)
+    if priority is not None:
+        stmt = stmt.where(Order.priority == priority)
+    if created_from is not None:
+        stmt = stmt.where(Order.created_at >= created_from)
+    if created_to is not None:
+        stmt = stmt.where(Order.created_at <= created_to)
+
+    stmt = stmt.order_by(Order.created_at.desc()).limit(limit).offset(offset)
+    result = await db.execute(stmt)
+    return list(result.scalars().all())
+
+
+async def get_order(db: AsyncSession, current_user: User, order_id: uuid.UUID) -> Order:
+    return await _get_order_scoped(db, current_user, order_id)
+
+
+async def update_order(
+    db: AsyncSession, current_user: User, order_id: uuid.UUID, payload: OrderUpdateRequest
+) -> Order:
+    order = await _get_order_scoped(db, current_user, order_id)
+
+    if OrderStatus(order.status) not in EDITABLE_STATUSES:
+        # Teslimat sureci baslamis (PREPARING ve sonrasi) bir siparisin adresi
+        # degismemeli (bkz. tests/test_order_edit_lock.py).
+        raise ConflictError(
+            f"'{order.status}' durumundaki bir siparis duzenlenemez; sadece "
+            "'new' veya 'confirmed' durumunda adres/not/teslimatci degistirilebilir."
+        )
+
+    if payload.delivery_address is not None:
+        order.delivery_address = payload.delivery_address
+    if payload.note is not None:
+        order.note = payload.note
+    if payload.deliverer_id is not None:
+        order.deliverer_id = payload.deliverer_id
+
+    await db.commit()
+    return await _get_order_scoped(db, current_user, order.id)
+
+
+async def update_order_status(
+    db: AsyncSession, current_user: User, order_id: uuid.UUID, target_status: OrderStatus
+) -> Order:
+    order = await _get_order_scoped(db, current_user, order_id)
+    current_status = OrderStatus(order.status)
+
+    if not is_transition_allowed(current_status, target_status):
+        raise ConflictError(
+            f"Gecersiz durum gecisi: '{current_status}' -> '{target_status}'."
+        )
+
+    try:
+        if target_status == OrderStatus.CANCELLED:
+            # Siparis olusturulurken (NEW) stok zaten dusulmustu; iptalde her
+            # kalem icin stok GERI YUKLENIR (bkz.
+            # tests/test_order_cancellation_restores_stock.py).
+            for item in order.items:
+                await stock_service.apply_stock_movement(
+                    db,
+                    item.product_id,
+                    "in",
+                    item.quantity,
+                    current_user,
+                    reference_type="order_cancellation",
+                    reference_id=order.id,
+                )
+            order.cancelled_at = _now()
+        elif target_status == OrderStatus.DELIVERED:
+            order.delivered_at = _now()
+
+        order.status = target_status
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise
+
+    return await _get_order_scoped(db, current_user, order.id)

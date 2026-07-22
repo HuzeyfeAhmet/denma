@@ -15,7 +15,7 @@ from src.models.user import User
 _INSUFFICIENT_STOCK_MESSAGE = "Yetersiz stok: mevcut stoktan fazla cikis yapilamaz."
 
 
-async def record_stock_movement(
+async def apply_stock_movement(
     db: AsyncSession,
     product_id: uuid.UUID,
     movement_type: Literal["in", "out"],
@@ -25,8 +25,12 @@ async def record_stock_movement(
     reference_type: str | None = None,
     reference_id: uuid.UUID | None = None,
     note: str | None = None,
-) -> StockMovement:
-    """`Product.stock_quantity`'yi guncellemenin TEK mesru yolu.
+) -> tuple[Product, StockMovement]:
+    """Stok hareketini uygular ama COMMIT ETMEZ — cagiran, daha genis bir
+    transaction'in parcasi olarak kullanir (orn. order_service.create_order
+    tek transaction'da birden fazla kalemi dusuruyor; her kalemde commit
+    edilseydi, sonraki bir kalemin yetersiz stogu ilk kalemlerin dusumunu
+    geri alamaz, kismi bir siparis olusurdu — bu KESINLIKLE olmamali).
 
     Urun satiri `SELECT ... FOR UPDATE` ile kilitlenerek okunur — bu ATLANAMAZ
     bir gereksinimdir. Gerekce: iki eszamanli istek (orn. iki farkli siparis
@@ -35,6 +39,10 @@ async def record_stock_movement(
     (hatta negatif) bir deger olurdu. `FOR UPDATE`, ikinci istegin birincinin
     transaction'i commit/rollback olana kadar bu satirda BEKLEMESINI saglar
     (bkz. docs/stock-management.md, tests/test_stock_concurrency.py).
+
+    Yetersiz stok durumundaki `ConflictError` mesajina urun adi ve mevcut
+    miktar eklenir — cagiran (orn. siparis akisi) hangi urunun/ne kadar
+    yetersiz oldugunu kullaniciya/AI'a net bildirebilsin diye.
     """
     stmt = apply_tenant_scope(
         select(Product).where(Product.id == product_id), Product, current_user
@@ -47,10 +55,13 @@ async def record_stock_movement(
 
     if movement_type == "out":
         if previous_quantity - quantity < 0:
-            # Negatif stok/backorder desteklenmez (AÇIK KARAR, bkz.
+            # Negatif stok/backorder desteklenmez (ADR-028, bkz.
             # docs/architecture-decisions.md) — bir su/tup bayii fiziksel
             # stoğu olmayan bir urunu teslim edemez.
-            raise ConflictError(_INSUFFICIENT_STOCK_MESSAGE)
+            raise ConflictError(
+                f"Yetersiz stok: '{product.name}' urununden {quantity} adet cikis "
+                f"istendi ama mevcut stok {previous_quantity}."
+            )
         new_quantity = previous_quantity - quantity
     else:
         new_quantity = previous_quantity + quantity
@@ -70,8 +81,38 @@ async def record_stock_movement(
         changed_by_user_id=current_user.id,
     )
     db.add(movement)
+    return product, movement
 
-    await db.commit()
+
+async def record_stock_movement(
+    db: AsyncSession,
+    product_id: uuid.UUID,
+    movement_type: Literal["in", "out"],
+    quantity: int,
+    current_user: User,
+    *,
+    reference_type: str | None = None,
+    reference_id: uuid.UUID | None = None,
+    note: str | None = None,
+) -> StockMovement:
+    """`Product.stock_quantity`'yi guncellemenin TEK mesru yolu (tek basina,
+    kendi transaction'ini kapatan surum). `apply_stock_movement`'i cagirir ve
+    commit eder — manuel giris/cikis endpoint'i (Faz 13) bunu kullanir."""
+    try:
+        _, movement = await apply_stock_movement(
+            db,
+            product_id,
+            movement_type,
+            quantity,
+            current_user,
+            reference_type=reference_type,
+            reference_id=reference_id,
+            note=note,
+        )
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise
     await db.refresh(movement)
     return movement
 

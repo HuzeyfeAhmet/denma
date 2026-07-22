@@ -6,6 +6,7 @@ from src.api.companies import router as companies_router
 from src.api.customers import router as customers_router
 from src.api.employees import router as employees_router
 from src.api.health import router as health_router
+from src.api.orders import router as orders_router
 from src.api.products import router as products_router
 from src.api.users import router as users_router
 from src.core.config import get_settings
@@ -28,3 +29,4 @@ app.include_router(employees_router)
 app.include_router(customers_router)
 app.include_router(categories_router)
 app.include_router(products_router)
+app.include_router(orders_router)

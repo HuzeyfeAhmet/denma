@@ -303,3 +303,15 @@ Yeni bir mimari karar gerektiğinde buraya yeni bir ADR eklenir, numaralandırma
 **Decision:** Stok asla eksiye düşürülemez. `previous_quantity - quantity < 0` olacaksa işlem `409 Conflict` ile reddedilir, `stock_quantity` **değişmeden kalır** (transaction rollback — hiçbir `StockMovement` kaydı yazılmaz). "Eksi stoka izin ver" gibi bir esneklik/flag bu fazda **eklenmemiştir**.
 
 **Consequences:** Proje tanımında backorder/ön sipariş kavramı hiçbir yerde geçmiyor; bir su/tüp bayii fiziksel olarak elinde olmayan bir ürünü teslim edemez — negatif bir "stok" sayısı gerçek dünyada hiçbir durumu temsil etmez, sadece veri tutarsızlığıdır. Faz 14'te sipariş oluşturma akışı bu kısıtla karşılaştığında (yetersiz stok, 409), siparişi oluşturmadan önce kullanıcıyı net bir şekilde uyaracak — ham `409`'u olduğu gibi göstermek yerine anlamlı bir hata mesajına çevirecektir (bkz. `docs/phase-plan.md` Faz 14 notu, `docs/stock-management.md`).
+
+---
+
+## ADR-029: Sipariş Anlık Görüntüsü — Adres ve Fiyat (Snapshot, Referans Değil)
+
+**Context:** Faz 12'de fiyat için "snapshot mı, canlı referans mı?" sorusu bilinçli olarak Faz 14'e (Sipariş Core) bırakılmış bir AÇIK KARAR'dı. Faz 14'te bir sipariş kalemi hem bir ürüne (fiyat) hem müşterinin adresine dayanır. İkisinde de aynı temel soru var: sipariş oluşturulduktan sonra kaynak veri (ürünün `sales_price`'ı, müşterinin `address`'i) değişirse, geçmiş siparişin gördüğü değer değişmeli mi?
+
+**Decision:** İkisi de **snapshot** (anlık görüntü) olarak siparişe **kopyalanır**, canlı referans tutulmaz:
+- `OrderItem.unit_price_snapshot` (`Numeric(10,2)`): sipariş anındaki `Product.sales_price`'ın kopyası. Ürünün fiyatı sonradan değişse bile bu değer sabit kalır. Bu, Faz 12'deki AÇIK KARAR'ı **kapatır**.
+- `Order.delivery_address` (String): sipariş anındaki `Customer.address`'in kopyası (kullanıcı isterse sipariş oluştururken farklı bir adres de override edebilir). Müşteri sonradan `PATCH /customers/{id}` ile adresini değiştirse bile bu siparişin teslimat adresi değişmez.
+
+**Consequences:** Geçmiş kayıtların bütünlüğü korunur: "sipariş o gün ne olarak oluşturulduysa öyle kalır." Eğer canlı referans seçilseydi, bir ürünün fiyatı güncellenince geçmiş faturaların tutarı da (yanlışlıkla) değişir, teslim edilmiş bir siparişin adresi müşteri taşınınca geriye dönük bozulurdu — bu, muhasebe (Faz 17 finans/ciro) ve teslimat kayıtları için kabul edilemez. **Bu, Faz 17'yi doğrudan bağlar:** ciro/gün sonu hesaplamaları `OrderItem.unit_price_snapshot * quantity` üzerinden yapılacak, `Product.sales_price`'ın güncel değeri ASLA kullanılmayacak (bkz. `docs/order-management.md` Faz 17 notu). `OrderItem.line_total` ayrı bir sütun olarak **saklanmaz** — `quantity * unit_price_snapshot` her zaman hesaplanır (tek doğruluk kaynağı ilkesi; iki kaynağı senkron tutma yükü/tutarsızlık riski yaratmamak için).

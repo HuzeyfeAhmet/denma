@@ -479,26 +479,40 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 ## FAZ 14 — Sipariş Core
 
-**Durum:** ⬜ Başlanmadı
+**Durum:** ✅ Tamamlandı
 
 **Kapsam:**
-- `Order` modeli — **baştan bir `priority` (NORMAL/URGENT) alanı ile** (Faz 21 sadece davranış/UI ekleyecek, şema değişikliği yapmayacak)
-- Temel sipariş oluşturma/listeleme endpoint'leri
+- `Order` modeli (`TenantScopedBase`): `customer_id`, `status` (6 durumlu enum), `priority` (`normal`/`urgent`), `delivery_address` (snapshot), `note`, `deliverer_id` (nullable, atama Faz 19), `created_via` (`panel`/`phone_ai`, Faz 23+ için hazır), `delivered_at`/`cancelled_at`
+- `OrderItem` modeli (`TenantScopedBase`, immutable): `order_id`, `product_id`, `quantity` (`CHECK > 0`), `unit_price_snapshot` (`Numeric(10,2)`); `line_total` saklanmaz, property olarak hesaplanır
+- Gerçek `alembic revision --autogenerate` migration (`7025ac1ce96c`) + izin migration'ı (`a1b2c3d4e5f6`)
+- `core/order_state_machine.py` — `ALLOWED_TRANSITIONS` + `EDITABLE_STATUSES`
+- `services/order_service.py` — `create_order` (tek transaction'da stok düşümü + fiyat/adres snapshot, kısmi başarısızlıkta tam rollback), `list_orders`, `get_order`, `update_order` (edit-lock), `update_order_status` (durum makinesi + iptalde stok iadesi)
+- `POST/GET /orders`, `GET/PATCH /orders/{id}`, `PATCH /orders/{id}/status`
+- İzinler: `order.create`/`order.read`/`order.manage` — hem `firma_admini` hem `operator` (proje tanımı: "Operatör sadece sipariş yönetebilir")
+- `docs/order-management.md`, ADR-029 (adres+fiyat snapshot, Faz 12 AÇIK KARAR'ını kapattı)
 
-**Kapsam Dışı:**
-- Durum makinesi/iş akışı (Faz 15), önceliklendirme UI/davranışı (Faz 21)
+**Kapsam Dışı (yazılmadı):**
+- AI telefon sisteminin sipariş oluşturması (Faz 23-28) — `created_via` alanı hazır ama hep `panel`
+- Panel UI (Faz 15+)
+- Finans/ciro hesaplamaları (Faz 17)
+- Teslimatçı atama iş akışı (Faz 19) — sadece `deliverer_id` alanı şema seviyesinde var
 
 **Kabul Kriterleri:**
-- [ ] `Order.priority` alanı migration'a işlendi
-- [ ] Sipariş oluşturma/listeleme uçtan uca çalışıyor, `company_id` izolasyonuna tabi
-- [ ] İlgili testler yazıldı ve geçiyor
-- [ ] Migration geri alınabilir (downgrade test edildi)
+- [x] `Order`/`OrderItem` modelleri doğru; `unit_price_snapshot` ve `delivery_address` snapshot mantığı çalışıyor (canlı + `test_order_price_snapshot`/`test_order_address_snapshot` ile kanıtlandı)
+- [x] Sipariş oluşturma her kalem için `apply_stock_movement`'ı (Faz 13, `FOR UPDATE` kilidi) doğru çağırıyor; kısmi başarısızlıkta (bir kalem yetersiz stok) TAM rollback yapıyor — hiçbir stok düşmüyor, hiçbir `Order`/`OrderItem`/`StockMovement` kaydı kalmıyor (`test_order_create_partial_failure`)
+- [x] Durum makinesi geçersiz geçişleri (atlama, terminal durumdan çıkış) `409` ile reddediyor
+- [x] İptal, düşülen stoğu tam geri yüklüyor (her kalem için `movement_type="in"`, `reference_type="order_cancellation"`) — hem `new`'den hem `preparing`'den (`test_order_cancellation_restores_stock`)
+- [x] `PREPARING`+ durumunda adres/not/deliverer düzenleme kilidi çalışıyor (409, `test_order_edit_lock`)
+- [x] Yetersiz stok 409 mesajı hangi ürün/kaç adet/mevcut stok bilgisini içeriyor
+- [x] 9 test dosyası mevcut, gerçek PostgreSQL'e karşı 20/20 test geçti; tam regresyon (`APP_ENV=test uv run pytest -v`) 191/191 (Faz 13 `record_stock_movement` → `apply_stock_movement` refactoru dahil, hiçbir regresyon yok)
+- [x] Migration gerçek autogenerate ile üretildi, upgrade→downgrade→upgrade döngüsü doğrulandı, `company_id` izolasyonu (`test_order_isolation`)
+- [x] `docs/order-management.md` (Bölüm 9 içeriği + Faz 15/17/19/21 notları), ADR-029 oluşturuldu
+- [x] AI entegrasyonu, panel UI, finans hesaplamaları, teslimatçı atama iş akışı yazılmadı
+- [x] `phase/faz-14-siparis-core` branch'inde çalışıldı, commit atıldı, `main`'e merge edildi
 
-**Not (Faz 10'dan taşındı, ADR-023):** `GET /customers/{id}/summary` endpoint'i burada eklenecek: toplam sipariş sayısı, son sipariş tarihi, favori ürünler (en çok sipariş edilen ürün) — sorgu zamanında `JOIN`/aggregate ile hesaplanır, `Customer` tablosunda denormalize edilmez.
+**Not — kapsam netleştirmesi:** Bu fazın gerçek master promptu, ön-taslaktan farklı olarak sipariş **durum makinesini de** (ön-taslakta Faz 15'e ayrılmıştı) kapsadı — durum makinesi, stok entegrasyonuyla (iptal → stok iadesi) ayrılamaz biçimde bağlı olduğu için birlikte teslim edildi. Faz 15'in kalan kapsamı (durum geçişlerinin panel/UI tarafı, rol bazlı geçiş yetkisi) buna göre güncellendi (aşağıya bak).
 
-**Not (Faz 12'den taşındı, AÇIK KARAR):** Sipariş kalemleri `Product.sales_price`'a nasıl referans verecek — sipariş anındaki fiyatın bir **anlık görüntüsü (snapshot)** olarak sipariş kalemine kopyalanması mı, yoksa `Product`'a canlı bir referans (`product_id`) tutup fiyatı her seferinde oradan okumak mı — bu fazda netleştirilmemiş bir **AÇIK KARAR**dır. Gerekçe: eğer canlı referans seçilirse, bir ürünün fiyatı sonradan değiştirildiğinde geçmiş siparişlerin tutarı da (yanlışlıkla) değişebilir; bu genelde ticaret sistemlerinde istenmeyen bir davranıştır (bir faturanın tutarı zamanla "kaymamalı"). Muhtemel doğru çözüm fiyat anlık görüntüsüdür (sipariş kalemine `unit_price` olarak kopyalanır), ama bu Faz 14'ün gerçek master promptu geldiğinde kesinleştirilecektir — şimdiden tek taraflı karara bağlanmamıştır (bkz. `CLAUDE.md` 4.7).
-
-**Not (Faz 13'ten taşındı, ZORUNLU):** Sipariş oluşturma/iptal akışı, `record_stock_movement(movement_type="out", reference_type="order_fulfillment", reference_id=order.id, ...)` çağıracak (bkz. `docs/stock-management.md`, ADR-027/ADR-028). Yetersiz stok durumunda (Faz 13'teki `409 Conflict`) sipariş oluşturulamayacak; bu ham hatayı olduğu gibi göstermek yerine, sipariş akışı bunu yakalayıp kullanıcıya net bir şekilde ("bu üründen yeterli stok yok") bildirmelidir.
+**Not (Faz 10'dan taşındı, ADR-023 — hâlâ açık):** `GET /customers/{id}/summary` endpoint'i (toplam sipariş sayısı, son sipariş tarihi, favori ürünler) bu fazda **eklenmedi** — master prompt kapsamına almadı. `Order`/`OrderItem` artık mevcut olduğundan teknik önkoşul karşılandı; bu endpoint ileride (Faz 17 finans veya ayrı bir görev) sorgu zamanında `JOIN`/aggregate ile eklenebilir.
 
 **Bağımlılıklar:** Faz 11, Faz 12, Faz 13
 
@@ -509,16 +523,17 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 **Durum:** ⬜ Başlanmadı
 
 **Kapsam:**
-- Sipariş durum makinesi (alındı → hazırlanıyor → yolda → teslim edildi / iptal)
-- Durum geçiş kuralları ve yetkilendirme (hangi rol hangi geçişi yapabilir)
+- Sipariş durum makinesinin **panel/UI tarafı** ve rol bazlı geçiş yetkilendirmesi (hangi rol hangi geçişi yapabilir)
 
 **Kapsam Dışı:**
-- Teslimatçı atama detayları (Faz 17)
+- Teslimatçı atama detayları (Faz 17/19)
 
 **Kabul Kriterleri:**
 - [ ] Durum geçişleri kurallara uygun şekilde uçtan uca çalışıyor
 - [ ] Geçersiz geçişler reddediliyor (testlerle kanıtlandı)
 - [ ] İlgili testler yazıldı ve geçiyor
+
+**Not (Faz 14'ten taşındı):** Sipariş durum makinesinin **çekirdeği (backend) Faz 14'te tamamlandı** — `core/order_state_machine.py` (`ALLOWED_TRANSITIONS`), `PATCH /orders/{id}/status` endpoint'i, geçersiz geçişlerde 409, iptalde stok iadesi hepsi Faz 14'te kuruldu ve test edildi (bkz. `docs/order-management.md`). Bu fazın gerçek master promptu geldiğinde kapsam muhtemelen panel arayüzü + rol bazlı geçiş yetkisi (örn. sadece teslimatçı `out_for_delivery → delivered` yapabilir gibi granüler kurallar) tarafına odaklanacak; backend durum makinesi yeniden yazılmayacak. Bu, ön-taslak plandan bir sapmadır ve master prompt'a göre netleşecektir (bkz. `CLAUDE.md` 4.3).
 
 **Bağımlılıklar:** Faz 14
 
@@ -587,6 +602,8 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 - [ ] Teslimat atama ve durum güncelleme uçtan uca çalışıyor
 - [ ] İlgili testler yazıldı ve geçiyor
 
+**Not (Faz 14'ten taşındı):** `Order.deliverer_id` alanı Faz 14'te şema seviyesinde eklendi ama atama iş akışı (kim kime nasıl atanır) bu fazın konusu. Ayrıca `teslimatci` rolündeki eski `order.view` izni Faz 14'te bilinçli olarak `order.read`'e **dönüştürülmedi** — teslimatçının tüm firma siparişlerini değil SADECE kendi atanmış siparişlerini görmesi gerektiği için, bu izin/görünürlük kuralı bu fazda tasarlanacak (bkz. `docs/order-management.md` "Faz 17'ye Not", migration `a1b2c3d4e5f6`). **Numara notu:** Faz 14 master prompt'u bu içeriği "Faz 19'a not" olarak numaralandırmıştı; içeriğe göre doğru faz teslimat fazı (bu plandaki Faz 17) olduğu için buraya eklendi.
+
 **Bağımlılıklar:** Faz 15
 
 ---
@@ -623,6 +640,8 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 **Kabul Kriterleri:**
 - [ ] Fatura/cari hesap CRUD uçtan uca çalışıyor
 - [ ] İlgili testler yazıldı ve geçiyor
+
+**Not (Faz 14'ten taşındı, ADR-029 — ZORUNLU):** Finans/ciro hesaplamaları, `delivered` durumundaki siparişlerin `OrderItem.unit_price_snapshot * quantity` toplamları üzerinden yapılacak — `Product.sales_price`'ın **güncel** değeri ASLA kullanılmayacak, sipariş anındaki **snapshot** kullanılacak. Böylece bir ürünün fiyatı sonradan değişse bile geçmiş ciro sabit kalır (bkz. `docs/order-management.md` "Faz 19'a Not", `docs/architecture-decisions.md` ADR-029). **Numara notu:** Faz 14 master prompt'u bu içeriği "Faz 17'ye not" olarak numaralandırmıştı; içeriğe göre doğru faz finans fazı (bu plandaki Faz 19) olduğu için buraya eklendi.
 
 **Bağımlılıklar:** Faz 15
 
@@ -682,6 +701,8 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 - [ ] `URGENT` siparişler listelerde önceliklendiriliyor (testlerle kanıtlandı)
 - [ ] Şema değişikliği yapılmadığı doğrulandı
 - [ ] İlgili testler yazıldı ve geçiyor
+
+**Not (Faz 14'ten taşındı):** `Order.priority` alanı (`normal`/`urgent`) Faz 14'te eklendi ve `GET /orders?priority=urgent` ile filtrelenebiliyor — bu fazda **şema değişikliği/migration gerekmeyecek**, sadece acil sipariş davranışı/UI'ı (listede üstte gösterme, görsel alarm) eklenecek (bkz. `docs/order-management.md` "Faz 21'e Not").
 
 **Bağımlılıklar:** Faz 14
 
