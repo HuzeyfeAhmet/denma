@@ -518,22 +518,38 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 ---
 
-## FAZ 15 — Sipariş İş Akışı
+## FAZ 15 — Sipariş Paneli (ilk frontend fazı)
 
-**Durum:** ⬜ Başlanmadı
+**Durum:** ✅ Tamamlandı
 
 **Kapsam:**
-- Sipariş durum makinesinin **panel/UI tarafı** ve rol bazlı geçiş yetkilendirmesi (hangi rol hangi geçişi yapabilir)
+- `apps/web-panel`: Next.js 14 (App Router) + TypeScript + Tailwind gerçek uygulama (Faz 3 geçici dosyaları silindi)
+- BFF auth proxy: httpOnly cookie + Next route handler'ları (login/logout + generic backend proxy), 401→refresh→retry (ADR-030)
+- Login ekranı (generic hata), layout/sidebar (yalnız "Siparişler" aktif), header (`GET /users/me` + `/companies/me`, çıkış)
+- Sipariş listesi (todo panosu + filtreler + öncelik vurgusu), sipariş detayı (durum butonları `allowed_next_statuses`'tan)
+- Backend eklentisi: `OrderResponse.allowed_next_statuses` hesaplanan alanı (durum makinesinden türetilir, DRY) + testi
+- `packages/shared-types` (elle TS tipleri, ADR-031), Playwright e2e (spec + config)
+- `docs/frontend-architecture.md`, ADR-030, ADR-031
 
 **Kapsam Dışı:**
-- Teslimatçı atama detayları (Faz 19 — Teslimatçı Sistemi)
+- Dashboard (Faz 16), CRM/ürün/stok/finans/teslimat panel ekranları (ilgili fazlar), mobil teslimatçı ekranı (Faz 20)
 
 **Kabul Kriterleri:**
-- [ ] Durum geçişleri kurallara uygun şekilde uçtan uca çalışıyor
-- [ ] Geçersiz geçişler reddediliyor (testlerle kanıtlandı)
-- [ ] İlgili testler yazıldı ve geçiyor
+- [x] Next.js + TS + Tailwind gerçek uygulama, Faz 3 geçici dosyaları silindi, `next build` **tam TypeScript tip kontrolüyle** başarılı
+- [x] JWT'ler tarayıcı JS'ine hiç expose edilmiyor — **tarayısız canlı doğrulandı**: `/api/auth/login` gövdesinde token yok, `Set-Cookie` `HttpOnly`, cookie'siz proxy çağrısı 401 (bkz. `docs/frontend-architecture.md` Bölüm 2)
+- [x] Login çalışıyor, hatalı girişte generic mesaj (user-enumeration korunur)
+- [x] Layout/sidebar iskeleti mevcut, yalnız Siparişler aktif
+- [x] Sipariş listesi todo görünümünde, filtreler çalışıyor, `urgent` görsel ayrışıyor
+- [x] Sipariş detayında durum butonları `allowed_next_statuses`'tan dinamik (frontend'de durum makinesi tekrar yazılmadı); alan uçtan uca doğrulandı (proxy → `[confirmed, cancelled]`)
+- [x] Backend'e `allowed_next_statuses` eklendi, regresyon temiz (**193/193** backend testi geçti, +2 yeni order testi)
+- [x] e2e test yazıldı ve commit edildi; **çalıştırma bu ortamda yapılamadı** (aşağıdaki 🟨 notu — Chromium çalışma zamanı, kod sorunu değil); güvenlik-kritik BFF akışı ayrıca tarayısız doğrulandı
+- [x] `docs/frontend-architecture.md` + ADR-030/031 oluşturuldu
+- [x] Dashboard/diğer modül ekranları yazılmadı
+- [x] `phase/faz-15-siparis-paneli` branch'inde çalışıldı, commit atıldı, `main`'e merge edildi
 
-**Not (Faz 14'ten taşındı):** Sipariş durum makinesinin **çekirdeği (backend) Faz 14'te tamamlandı** — `core/order_state_machine.py` (`ALLOWED_TRANSITIONS`), `PATCH /orders/{id}/status` endpoint'i, geçersiz geçişlerde 409, iptalde stok iadesi hepsi Faz 14'te kuruldu ve test edildi (bkz. `docs/order-management.md`). Bu fazın gerçek master promptu geldiğinde kapsam muhtemelen panel arayüzü + rol bazlı geçiş yetkisi (örn. sadece teslimatçı `out_for_delivery → delivered` yapabilir gibi granüler kurallar) tarafına odaklanacak; backend durum makinesi yeniden yazılmayacak. Bu, ön-taslak plandan bir sapmadır ve master prompt'a göre netleşecektir (bkz. `CLAUDE.md` 4.3).
+**Not — kapsam netleştirmesi (master prompt esas):** Ön-taslakta Faz 15 = "Sipariş İş Akışı" idi; gerçek master prompt Faz 15 = "Sipariş Paneli" (ilk frontend fazı). Sipariş durum makinesinin çekirdeği zaten Faz 14'te backend'de tamamlanmıştı; bu faz onun **panel/UI tarafını** teslim etti (durum butonları `allowed_next_statuses`'tan türer). Granüler rol-bazlı geçiş yetkisi (örn. yalnız teslimatçı `out_for_delivery → delivered`) bu master prompt'un kapsamında değildi; ileride bir rafineleştirme olarak ele alınabilir (bkz. `CLAUDE.md` 4.3).
+
+**Not — e2e ortam kısıtı (🟨 tek doğrulama boşluğu):** Playwright'ın Chromium'u bu Windows sandbox'ında bir side-by-side çalışma zamanı hatası ("dependent assembly not found", VCRedist 14.51 kurulu olmasına rağmen) nedeniyle başlatılamadı — bu bir kod değil ortam sorunudur. `e2e/orders.spec.ts` + `playwright.config.ts` eksiksiz yazılıp commit edildi; `npm run test:e2e --workspace web-panel` Chromium çalışma zamanı düzgün bir makinede koşar. Bu, Docker doğrulamasının checkpoint'e ertelenmesiyle aynı ruhtadır; fazın diğer tüm çıktıları (build/tip-kontrol, BFF canlı doğrulama, backend testleri) doğrulandı.
 
 **Bağımlılıklar:** Faz 14
 
@@ -562,28 +578,28 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 ---
 
-## FAZ 16 — Stok Takibi ve Hareketleri
+## FAZ 16 — Dashboard
 
 **Durum:** ⬜ Başlanmadı
 
 **Kapsam:**
-- Stok giriş/çıkış hareketleri, sipariş onaylandığında otomatik düşüm
-- Düşük stok uyarı eşiği
+- Yönetim paneli ana gösterge ekranı: özet kartlar (bugünkü sipariş/ciro, düşük stok, aktif teslimatlar/durum dağılımı vb.)
+- Faz 15'teki layout/BFF/auth desenini **aynen** kullanır
 
 **Kapsam Dışı:**
-- Teslimat sonrası stok senkronizasyonu detayları
+- Yeni ağır backend iş mantığı (mevcut uçlar + gerekirse küçük özet uçları)
 
 **Kabul Kriterleri:**
-- [ ] Stok hareketleri sipariş akışıyla uçtan uca entegre
+- [ ] Dashboard ana ekranı Faz 15 deseniyle uçtan uca çalışıyor
 - [ ] İlgili testler yazıldı ve geçiyor
 
-**Not (Faz 12'den taşındı):** Düşük stok uyarı eşiği için gerçek API zaten hazır — `GET /products/low-stock` (Faz 12, `stock_quantity <= min_stock_level AND is_active`, tenant-scoped). İleride bir operasyon dashboard'u kurulduğunda "düşük stok" kartı bu endpoint'i doğrudan kullanabilir; bu fazda ayrıca bir endpoint icat edilmeyecek.
+**Not (Faz 15'ten taşındı — ZORUNLU):** Dashboard, Faz 15'teki layout/BFF desenini aynen kullanacak; yeni bir auth/API çağrı mekanizması icat edilmeyecek. Yeni sayfa `(panel)/dashboard/page.tsx`, `Sidebar`'da "Dashboard" öğesi `enabled: true` yapılır (bkz. `docs/frontend-architecture.md` "Faz 16'ya Not").
 
-**Not (Faz 13'ten taşındı):** Dashboard'daki stok kartları hem `GET /products/low-stock` (Faz 12) hem Faz 13'teki `GET /products/{id}/stock-movements` hareket geçmişini kullanabilir (örn. "son 7 günde en çok hareket gören ürünler" gibi bir özet için).
+**Not (Faz 12/13'ten taşındı):** Dashboard'daki stok kartları hazır backend uçlarını kullanır — `GET /products/low-stock` (Faz 12, `stock_quantity <= min_stock_level AND is_active`) ve `GET /products/{id}/stock-movements` (Faz 13). Yeni bir stok endpoint'i icat edilmez.
 
-**AÇIK/BEKLEYEN — kapsam çakışması notu:** Faz 12'nin gerçek master promptu, stok hareketlerinin (`StockMovement`, `stock_quantity`'nin transaction içinde senkronizasyonu) Faz 13'te ("Stok Hareketleri" olarak yeniden adlandırıldı) ele alınacağını netleştirdi — bkz. yukarıdaki Faz 13, artık `✅ Tamamlandı`. Bu, bu fazın (Faz 16, eski adıyla da "Stok Takibi ve Hareketleri") başlığıyla örtüşüyor. Bu çakışma şimdiden tek taraflı çözülmemiştir; Faz 16'nın gerçek master promptu geldiğinde (muhtemelen bu fazın kapsamı dashboard/raporlama tarafına kayacak, zira Faz 13 zaten stok hareketlerini kapsıyor) netleştirilecektir.
+**Not — kapsam netleştirmesi (master prompt esas):** Ön-taslakta Faz 16 = "Stok Takibi ve Hareketleri" idi. Ancak stok hareketleri zaten Faz 13'te ("Stok Hareketleri", ✅ Tamamlandı) teslim edildi ve Faz 15 master prompt'u Faz 16'yı tekrar tekrar **"Dashboard"** olarak andı — bu yüzden Faz 16, master prompt'a göre Dashboard olarak güncellendi (bkz. `CLAUDE.md` 4.3). Kesin kapsam, Faz 16'nın gerçek master prompt'u geldiğinde netleşecektir.
 
-**Bağımlılıklar:** Faz 13, Faz 15
+**Bağımlılıklar:** Faz 15 (frontend temeli); veri için Faz 12/13/14 uçları
 
 ---
 
@@ -673,7 +689,7 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 **Durum:** ⬜ Başlanmadı
 
 **Kapsam:**
-- Faz 16-20 arası (stok, finans, gün sonu, teslimatçı sistemi, teslimat mobil) toplu doğrulanır
+- Faz 16-20 arası (dashboard, finans, gün sonu, teslimatçı sistemi, teslimat mobil) toplu doğrulanır
 - Mobil ekran (teslimatçı arayüzü) gerçek tarayıcıda test edilir
 
 **Kapsam Dışı:**

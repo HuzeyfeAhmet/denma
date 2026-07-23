@@ -4,8 +4,9 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, computed_field
 
+from src.core.order_state_machine import allowed_next_statuses as _allowed_next_statuses
 from src.models.order import OrderPriority, OrderStatus
 
 
@@ -65,3 +66,10 @@ class OrderResponse(BaseModel):
     items: list[OrderItemResponse] = []
     created_at: datetime
     updated_at: datetime
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def allowed_next_statuses(self) -> list[OrderStatus]:
+        # Durum makinesi mantigi TEK yerde (core/order_state_machine.py) tanimli;
+        # burada sadece turetilir. Frontend bunu okur, kendi kopyasini tutmaz.
+        return _allowed_next_statuses(OrderStatus(self.status))

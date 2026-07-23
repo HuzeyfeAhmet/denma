@@ -1,0 +1,127 @@
+/**
+ * Backend (FastAPI/Pydantic) API sozlesmelerine karsilik gelen paylasilan
+ * TypeScript tipleri.
+ *
+ * AÇIK KARAR (Faz 15, bkz. docs/architecture-decisions.md ADR-031): Bu tipler
+ * bu fazda ELLE tutulur, OpenAPI'den otomatik uretilmez — proje kucuk ve
+ * codegen araci simdilik gereksiz karmasiklik. API buyudukce ileride
+ * openapi-typescript degerlendirilebilir.
+ *
+ * JSON serilestirme notlari (Pydantic v2 -> JSON):
+ * - UUID    -> string
+ * - datetime -> ISO 8601 string
+ * - Decimal  -> string (orn. "45.50") — kayan nokta hatasi tasarim geregi
+ *   API sozlesmesine sizmaz (bkz. ADR-025).
+ */
+
+export type UUID = string;
+/** ISO 8601 tarih-saat string'i (orn. "2026-07-22T19:57:49.550230Z"). */
+export type ISODateTime = string;
+/** Numeric(10,2) — string olarak tasinir (orn. "45.50"), asla number degil. */
+export type Decimal = string;
+
+export type OrderStatus =
+  | "new"
+  | "confirmed"
+  | "preparing"
+  | "out_for_delivery"
+  | "delivered"
+  | "cancelled";
+
+export type OrderPriority = "normal" | "urgent";
+
+export type OrderCreatedVia = "panel" | "phone_ai";
+
+export interface OrderItem {
+  id: UUID;
+  product_id: UUID;
+  quantity: number;
+  unit_price_snapshot: Decimal;
+  line_total: Decimal;
+  created_at: ISODateTime;
+}
+
+export interface Order {
+  id: UUID;
+  company_id: UUID;
+  customer_id: UUID;
+  status: OrderStatus;
+  priority: OrderPriority;
+  delivery_address: string;
+  note: string | null;
+  deliverer_id: UUID | null;
+  created_via: OrderCreatedVia;
+  delivered_at: ISODateTime | null;
+  cancelled_at: ISODateTime | null;
+  items: OrderItem[];
+  created_at: ISODateTime;
+  updated_at: ISODateTime;
+  /**
+   * Siparisin mevcut durumundan gecebilecegi durumlar — backend'in durum
+   * makinesinden (core/order_state_machine.py) turetilir. Frontend durum
+   * makinesini KENDI tanimlamaz, sadece bunu okur (DRY, Faz 15 Bolum 8.1).
+   */
+  allowed_next_statuses: OrderStatus[];
+}
+
+export interface Customer {
+  id: UUID;
+  company_id: UUID;
+  full_name: string;
+  phone: string;
+  subscriber_number: string | null;
+  address: string | null;
+  neighborhood: string | null;
+  notes: string | null;
+  is_active: boolean;
+  created_at: ISODateTime;
+  updated_at: ISODateTime;
+}
+
+export interface Product {
+  id: UUID;
+  company_id: UUID;
+  name: string;
+  category_id: UUID | null;
+  is_active: boolean;
+  sales_price: Decimal;
+  purchase_price: Decimal | null;
+  stock_quantity: number;
+  min_stock_level: number;
+  created_at: ISODateTime;
+  updated_at: ISODateTime;
+}
+
+export interface User {
+  id: UUID;
+  company_id: UUID | null;
+  email: string;
+  full_name: string;
+  phone: string | null;
+  is_active: boolean;
+  last_login_at: ISODateTime | null;
+}
+
+export interface Company {
+  id: UUID;
+  name: string;
+  slug: string;
+  settings: Record<string, unknown>;
+  is_active: boolean;
+}
+
+/** POST /auth/login istek govdesi (company_slug bos ise Super Admin kapsami). */
+export interface LoginRequest {
+  company_slug?: string | null;
+  email: string;
+  password: string;
+}
+
+/** Standart backend hata zarfi (bkz. core/exceptions.py). */
+export interface ApiError {
+  error: {
+    code: string;
+    message: string;
+    details: Record<string, unknown> | null;
+  };
+}

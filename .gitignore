@@ -54,7 +54,18 @@ build/
 out/
 .turbo/
 *.tsbuildinfo
+next-env.d.ts
 .eslintcache
+
+# --- Playwright (Faz 15) ---
+test-results/
+playwright-report/
+playwright/.cache/
+
+# Frontend `src/lib/` klasoru, yukaridaki Python `lib/` kuralina YANLISLIKLA
+# takiliyor (bkz. Faz 15). Bu klasor gercek kaynak koddur, izlenmelidir.
+!apps/web-panel/src/lib/
+!apps/web-panel/src/lib/**
 
 # --- Docker ---
 *.pid

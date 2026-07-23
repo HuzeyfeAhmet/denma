@@ -315,3 +315,27 @@ Yeni bir mimari karar gerektiğinde buraya yeni bir ADR eklenir, numaralandırma
 - `Order.delivery_address` (String): sipariş anındaki `Customer.address`'in kopyası (kullanıcı isterse sipariş oluştururken farklı bir adres de override edebilir). Müşteri sonradan `PATCH /customers/{id}` ile adresini değiştirse bile bu siparişin teslimat adresi değişmez.
 
 **Consequences:** Geçmiş kayıtların bütünlüğü korunur: "sipariş o gün ne olarak oluşturulduysa öyle kalır." Eğer canlı referans seçilseydi, bir ürünün fiyatı güncellenince geçmiş faturaların tutarı da (yanlışlıkla) değişir, teslim edilmiş bir siparişin adresi müşteri taşınınca geriye dönük bozulurdu — bu, muhasebe (Faz 17 finans/ciro) ve teslimat kayıtları için kabul edilemez. **Bu, Faz 17'yi doğrudan bağlar:** ciro/gün sonu hesaplamaları `OrderItem.unit_price_snapshot * quantity` üzerinden yapılacak, `Product.sales_price`'ın güncel değeri ASLA kullanılmayacak (bkz. `docs/order-management.md` Faz 17 notu). `OrderItem.line_total` ayrı bir sütun olarak **saklanmaz** — `quantity * unit_price_snapshot` her zaman hesaplanır (tek doğruluk kaynağı ilkesi; iki kaynağı senkron tutma yükü/tutarsızlık riski yaratmamak için).
+
+---
+
+## ADR-030: Frontend Token Saklama — BFF / httpOnly Cookie Deseni
+
+**Context:** Faz 15, projenin ilk frontend fazı. Yönetim paneli backend'e (FastAPI) kimlik doğrulamalı istekler atacak; bunun için JWT access/refresh token'larını bir yerde tutması gerekiyor. En yaygın (ve en kolay) yaklaşım token'ı tarayıcının `localStorage`/`sessionStorage`'ında tutmaktır — ama bu, herhangi bir XSS (cross-site scripting) açığında token'ın kötü niyetli bir script tarafından okunup çalınmasına açıktır (`localStorage` JavaScript'e tamamen görünürdür).
+
+**Decision:** JWT'ler tarayıcı JavaScript'ine **asla** doğrudan verilmez. Bunun yerine bir **BFF (Backend-for-Frontend)** katmanı kurulur:
+- Next.js route handler'ları (`src/app/api/auth/login|logout/route.ts`) backend'in `/auth/*` uçlarına sunucu-sunucu istek atar; dönen access/refresh token'ları `httpOnly`, `SameSite=Lax` (prod'da `Secure`) cookie olarak yazar (`sb_access` 15dk, `sb_refresh` 7 gün). Token'lar HTTP yanıt gövdesinde tarayıcıya **dönmez**.
+- Panelin tüm veri çağrıları backend'e doğrudan gitmez; Next.js'in generic proxy route handler'ına (`src/app/api/backend/[...path]/route.ts`) gider. Bu handler cookie'den token'ı okur, backend'e `Authorization: Bearer` header'ıyla iletir (yine sunucu-sunucu). Tarayıcı backend'in adresini veya token'ı hiç görmez.
+- Access token süresi dolduğunda (401), proxy otomatik olarak refresh cookie ile `/auth/refresh`'i çağırır, yeni token'ları cookie'ye yazar ve isteği bir kez yeniden dener (`src/lib/backend.ts`). Cookie mutasyonu yalnızca route handler'da mümkün olduğu için tüm bu mantık orada toplanır.
+- `httpOnly` bayrağı, XSS olsa bile script'in `document.cookie` üzerinden token'a erişememesini sağlar — sektör standardı savunma katmanı.
+
+**Consequences:** Bu, Faz 15'ten sonraki **tüm** frontend fazlarının (Dashboard, CRM ekranları, vb.) uyacağı zorunlu desendir — yeni bir auth/API çağrı mekanizması icat edilmez, bu proxy tekrar kullanılır. `middleware.ts`'deki cookie-varlık kontrolü SADECE UX içindir (oturumsuz kullanıcıyı `/login`'e yollar), gerçek yetkilendirme değildir — o her zaman backend'de (`require_permission`, Faz 8). Bu davranış Faz 15'te tarayısız olarak (HTTP istemcisiyle) **canlı doğrulandı**: `/api/auth/login` yanıt gövdesinde JWT yok, `Set-Cookie` başlıkları `HttpOnly` taşıyor, cookie ile proxy çağrısı 200 dönüyor, cookie'siz çağrı 401 dönüyor (bkz. `docs/frontend-architecture.md`).
+
+---
+
+## ADR-031: Paylaşılan TypeScript Tipleri — Elle Tanım (OpenAPI Codegen Değil)
+
+**Context:** Faz 15'te frontend, backend'in Pydantic şemalarına (`Order`, `Customer`, `User` vb.) karşılık gelen TypeScript tiplerine ihtiyaç duydu. İki seçenek vardı: (a) tipleri `packages/shared-types`'ta elle yazmak, (b) backend'in OpenAPI şemasından otomatik üretmek (örn. `openapi-typescript`).
+
+**Decision:** Bu fazda tipler **elle** tutulur (`packages/shared-types/index.ts`). Gerekçe: proje ve API yüzeyi henüz küçük; otomatik codegen bir build adımı, bir araç bağımlılığı ve backend↔frontend arası bir senkronizasyon akışı ekler — bu aşamada getirisinden fazla karmaşıklık. Elle tutulan az sayıda tip, tek bir dosyada, gözden geçirilebilir biçimde durur.
+
+**Consequences:** Backend bir şemayı değiştirdiğinde `packages/shared-types` elle güncellenmelidir — bu, küçük ölçekte kabul edilebilir bir disiplin. API büyüdükçe (örn. Faz 16+ ile Dashboard/CRM/finans şemaları eklendikçe) bu elle senkronizasyon yükü artarsa, OpenAPI'den otomatik tip üretimine geçmek **AÇIK KARAR** olarak işaretlenmiştir — o noktada bu ADR "Superseded by" ile güncellenecektir. JSON serileştirme kuralları tiplerde belgelendi: UUID/datetime → `string`, `Decimal` → `string` (kayan nokta hatası API'ye sızmasın, bkz. ADR-025).
