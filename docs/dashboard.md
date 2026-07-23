@@ -52,4 +52,4 @@ Sayfa, Faz 15'teki BFF proxy desenini **aynen** kullanır: client component `fet
 
 Düşük stoklu ürünler kartı şu an **tıklanabilir değil**, çünkü ayrı bir **Ürünler** panel sayfası yok (backend'i Faz 12'de hazır, frontend'i henüz planlanmamış). Aynı durum **CRM, Stok, Kullanıcılar, Finans, Raporlar, Ayarlar** panel sayfaları için de geçerli — bunlar proje tanımında listelenmiş ama 30 fazlık planda **ayrı fazlar olarak numaralandırılmamış**.
 
-Bu bir **plan boşluğudur** ve burada bilinçli olarak not düşülmüştür: kullanıcıyla birlikte ileride (örn. `Faz 16.1`, `Faz 16.2` gibi ondalık ek fazlar olarak, ya da Faz 22 "Yönetim Paneli Frontend Temeli"nin kapsamı netleştirilerek) ele alınacaktır. `docs/phase-plan.md`'ye de bu not eklendi.
+Bu bir **plan boşluğudur** ve artık plana **Faz 19.5 — Panel Sayfaları Tamamlama** olarak bağlanmıştır (bkz. `docs/phase-plan.md`). Konumu bilinçlidir: bu sayfaların dayanacağı backend'ler (Finans=Faz 17, Raporlar/Gün Sonu=Faz 18, Teslimatçı=Faz 19) tamamlandıktan **sonra** gelir — böylece her panel sayfası hazır bir backend üzerine kurulur.

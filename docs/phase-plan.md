@@ -604,7 +604,7 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 - [x] Diğer panel sayfaları yazılmadı
 - [x] `phase/faz-16-dashboard` branch'inde çalışıldı, commit atıldı, `main`'e merge edildi
 
-**Not — panel sayfası boşluğu (KULLANICIYA HATIRLATILACAK):** Düşük stok kartı tıklanabilir değil çünkü ayrı bir **Ürünler** panel sayfası yok (backend Faz 12'de hazır, frontend planlanmamış). Aynı boşluk **CRM, Stok, Kullanıcılar, Finans, Raporlar, Ayarlar** için de geçerli — proje tanımında listeli ama 30 fazlık planda **ayrı fazlar olarak numaralandırılmamış**. Bu bir **plan boşluğudur**; kullanıcıyla birlikte ileride (örn. `Faz 16.1/16.2` gibi ondalık ek fazlar ya da Faz 22'nin kapsamı netleştirilerek) ele alınacak (bkz. `docs/dashboard.md` Bölüm 5).
+**Not — panel sayfası boşluğu → Faz 19.5 olarak bağlandı:** Düşük stok kartı tıklanabilir değil çünkü ayrı bir **Ürünler** panel sayfası yok (backend Faz 12'de hazır, frontend planlanmamış). Aynı boşluk **CRM, Stok, Kullanıcılar, Finans, Raporlar, Ayarlar** için de geçerliydi — proje tanımında listeli ama 30 fazlık ön-planda numaralandırılmamış. Bu plan boşluğu artık **Faz 19.5 — Panel Sayfaları Tamamlama** olarak plana eklendi (bkz. yukarıda). Konumu bilinçli: Finans (17)/Raporlar (18)/Teslimatçı (19) backend'leri tamamlandıktan sonra gelir.
 
 **Not — e2e ortam kısıtı (Faz 15 emsali):** Playwright Chromium bu Windows sandbox'ında başlatılamıyor (Faz 15'te belgelendi); Dashboard için tarayıcı e2e'si koşulmadı. Bunun yerine build/tip-kontrol + backend testleri + BFF proxy üzerinden tarayısız canlı doğrulama (login → `/api/backend/dashboard/summary` → `todays_revenue: "91.00"`) kanıt olarak sunuldu.
 
@@ -672,6 +672,39 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 **Not (Faz 14'ten taşındı):** `Order.deliverer_id` alanı Faz 14'te şema seviyesinde eklendi ama atama iş akışı (kim kime nasıl atanır) bu fazın konusu. Ayrıca `teslimatci` rolündeki eski `order.view` izni Faz 14'te bilinçli olarak `order.read`'e **dönüştürülmedi** — teslimatçının tüm firma siparişlerini değil SADECE kendi atanmış siparişlerini görmesi gerektiği için, bu izin/görünürlük kuralı bu fazda tasarlanacak (bkz. `docs/order-management.md` "Faz 19'a Not", migration `a1b2c3d4e5f6`).
 
 **Bağımlılıklar:** Faz 15
+
+---
+
+## FAZ 19.5 — Panel Sayfaları Tamamlama
+
+**Durum:** ⬜ Başlanmadı
+
+**Kapsam:**
+- CRM (müşteri) panel sayfası — Faz 10/11 backend'i üzerine
+- Ürünler panel sayfası — Faz 12 backend'i üzerine
+- Stok panel sayfası — Faz 13 backend'i üzerine (hareket geçmişi görünümü dahil)
+- Kullanıcılar (çalışan) panel sayfası — Faz 9 backend'i üzerine
+- Finans panel sayfası — Faz 17 backend'i üzerine
+- Raporlar sayfası — Faz 18 (Gün Sonu) raporlarının geçmişini gösterir
+- Ayarlar sayfası — Faz 9'daki firma ayarları (çalışma saatleri vb.) + AI ayarları placeholder'ı (Faz 26'da gerçek işlev kazanacak)
+
+**Kapsam Dışı:**
+- Teslimat mobil ekranı (ayrı bir faz, Faz 20)
+- AI ayarlarının gerçek davranışı (Faz 26)
+
+**Kabul Kriterleri:**
+- [ ] Yedi sayfa da Faz 15-16'daki BFF proxy + tasarım sistemi desenini kullanıyor (yeni bir mekanizma icat edilmemiş)
+- [ ] Sidebar'daki tüm modüller artık aktif, hiçbiri "yakında" durumunda değil
+- [ ] Sayfalar birbirinden bağımsız olduğu için mümkün olduğunca paralel subagent ile inşa edilmiş
+- [ ] Her sayfa için ilgili backend'in yetki kurallarına (`require_permission`) uygun görünürlük/buton kısıtlaması var (hatırlatma: bu sadece UX, gerçek güvenlik backend'de)
+- [ ] Build/tip kontrolü geçiyor
+- [ ] `docs/frontend-architecture.md` güncellenmiş, her sayfa için kısa bir bölüm eklenmiş
+
+**Not — kökeni (Faz 16'da işaretlenen plan boşluğu):** Bu faz, Faz 16'da (Dashboard) resmen not düşülen "panel sayfası boşluğu"nun karşılığıdır: proje tanımında listeli ama 30 fazlık ön-planda numaralandırılmamış modül sayfaları (CRM, Ürünler, Stok, Kullanıcılar, Finans, Raporlar, Ayarlar). Kullanıcı bu boşluğu **Faz 19.5** olarak plana bağladı — konumu bilinçlidir: backend bağımlılıkları (Finans=Faz 17, Raporlar/Gün Sonu=Faz 18, Teslimatçı=Faz 19) tamamlandıktan **sonra** gelir, böylece her sayfanın dayanacağı backend hazır olur. Bkz. `docs/dashboard.md` Bölüm 5.
+
+**Not — Faz 22 ile ilişki:** Faz 22 "Yönetim Paneli Frontend Temeli"nin çekirdeği (Next.js iskeleti, layout, BFF/auth, login, token saklama) zaten Faz 15'te teslim edildi; domain sayfaları ise bu faz (19.5) ile tamamlanıyor. Dolayısıyla Faz 22'nin kalan özgün kapsamı (varsa "rol bazlı sayfa erişimi"nin daha granüler bir refine'ı) Faz 22'nin gerçek master prompt'u geldiğinde netleşecek; bu bir AÇIK KARAR olarak duruyor.
+
+**Bağımlılıklar:** Faz 9, 10, 11, 12, 13, 15, 16, 17, 18, 19
 
 ---
 
