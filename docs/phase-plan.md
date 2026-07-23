@@ -580,24 +580,33 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 ## FAZ 16 — Dashboard
 
-**Durum:** ⬜ Başlanmadı
+**Durum:** ✅ Tamamlandı
 
 **Kapsam:**
-- Yönetim paneli ana gösterge ekranı: özet kartlar (bugünkü sipariş/ciro, düşük stok, aktif teslimatlar/durum dağılımı vb.)
-- Faz 15'teki layout/BFF/auth desenini **aynen** kullanır
+- `GET /dashboard/summary` (`order.read`): altı özet alanı — bugünkü sipariş, bekleyen, bugün teslim, günlük ciro (`Numeric`/`Decimal`), düşük stok (ilk 10), aktif teslimat — hepsi sorgu zamanında, `apply_tenant_scope` ile
+- `schemas/dashboard.py`, `services/dashboard_service.py` (durum sayımları tek `GROUP BY status` ile), `api/dashboard.py`
+- Frontend `(panel)/dashboard/page.tsx` — 6 kart grid'i, BFF proxy fetch, "Yenile" + 60s polling; Sidebar'da "Dashboard" aktifleştirildi
+- `packages/shared-types`'a `DashboardSummary`/`DashboardLowStockProduct`
+- `docs/dashboard.md`, ADR-032 (yenileme stratejisi), ADR-033 (ciro izni AÇIK KARAR)
 
 **Kapsam Dışı:**
-- Yeni ağır backend iş mantığı (mevcut uçlar + gerekirse küçük özet uçları)
+- CRM/Ürünler/Stok/Kullanıcılar/Finans/Raporlar/Ayarlar panel sayfaları (sidebar'da hâlâ "yakında") — bkz. panel sayfası boşluğu notu
+- Gerçek zamanlı (WebSocket/SSE) güncelleme (ADR-032), finans defter kayıtları (Faz 17)
 
 **Kabul Kriterleri:**
-- [ ] Dashboard ana ekranı Faz 15 deseniyle uçtan uca çalışıyor
-- [ ] İlgili testler yazıldı ve geçiyor
+- [x] `GET /dashboard/summary` altı alanı da doğru hesaplıyor, `apply_tenant_scope` kullanıyor (canlı: `todays_revenue=91.00`, pending/delivered/active doğru)
+- [x] Ciro `Numeric`/`Decimal` (asla `float`), teslim edilen siparişlerin `unit_price_snapshot` toplamı (ADR-029)
+- [x] Frontend `/dashboard` kartları gösteriyor, Faz 15 BFF proxy'sini kullanıyor (yeni mekanizma icat edilmedi); `next build` tam tip kontrolüyle geçti
+- [x] Sidebar'da "Dashboard" aktif
+- [x] 4 backend test dosyası (`test_dashboard_summary`, `_low_stock`, `_isolation`, `_permissions`) gerçek PostgreSQL'e karşı 9/9 geçti
+- [x] Regresyon temiz: tam suite **202/202** (`APP_ENV=test`)
+- [x] `docs/dashboard.md` Bölüm 6'daki içerik + panel sayfası boşluğu notu mevcut
+- [x] Diğer panel sayfaları yazılmadı
+- [x] `phase/faz-16-dashboard` branch'inde çalışıldı, commit atıldı, `main`'e merge edildi
 
-**Not (Faz 15'ten taşındı — ZORUNLU):** Dashboard, Faz 15'teki layout/BFF desenini aynen kullanacak; yeni bir auth/API çağrı mekanizması icat edilmeyecek. Yeni sayfa `(panel)/dashboard/page.tsx`, `Sidebar`'da "Dashboard" öğesi `enabled: true` yapılır (bkz. `docs/frontend-architecture.md` "Faz 16'ya Not").
+**Not — panel sayfası boşluğu (KULLANICIYA HATIRLATILACAK):** Düşük stok kartı tıklanabilir değil çünkü ayrı bir **Ürünler** panel sayfası yok (backend Faz 12'de hazır, frontend planlanmamış). Aynı boşluk **CRM, Stok, Kullanıcılar, Finans, Raporlar, Ayarlar** için de geçerli — proje tanımında listeli ama 30 fazlık planda **ayrı fazlar olarak numaralandırılmamış**. Bu bir **plan boşluğudur**; kullanıcıyla birlikte ileride (örn. `Faz 16.1/16.2` gibi ondalık ek fazlar ya da Faz 22'nin kapsamı netleştirilerek) ele alınacak (bkz. `docs/dashboard.md` Bölüm 5).
 
-**Not (Faz 12/13'ten taşındı):** Dashboard'daki stok kartları hazır backend uçlarını kullanır — `GET /products/low-stock` (Faz 12, `stock_quantity <= min_stock_level AND is_active`) ve `GET /products/{id}/stock-movements` (Faz 13). Yeni bir stok endpoint'i icat edilmez.
-
-**Not — kapsam netleştirmesi (master prompt esas):** Ön-taslakta Faz 16 = "Stok Takibi ve Hareketleri" idi. Ancak stok hareketleri zaten Faz 13'te ("Stok Hareketleri", ✅ Tamamlandı) teslim edildi ve Faz 15 master prompt'u Faz 16'yı tekrar tekrar **"Dashboard"** olarak andı — bu yüzden Faz 16, master prompt'a göre Dashboard olarak güncellendi (bkz. `CLAUDE.md` 4.3). Kesin kapsam, Faz 16'nın gerçek master prompt'u geldiğinde netleşecektir.
+**Not — e2e ortam kısıtı (Faz 15 emsali):** Playwright Chromium bu Windows sandbox'ında başlatılamıyor (Faz 15'te belgelendi); Dashboard için tarayıcı e2e'si koşulmadı. Bunun yerine build/tip-kontrol + backend testleri + BFF proxy üzerinden tarayısız canlı doğrulama (login → `/api/backend/dashboard/summary` → `todays_revenue: "91.00"`) kanıt olarak sunuldu.
 
 **Bağımlılıklar:** Faz 15 (frontend temeli); veri için Faz 12/13/14 uçları
 

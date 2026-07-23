@@ -110,6 +110,24 @@ export interface Company {
   is_active: boolean;
 }
 
+/** GET /dashboard/summary — dusuk stok kart ogesi (ozet, Faz 16). */
+export interface DashboardLowStockProduct {
+  id: UUID;
+  name: string;
+  stock_quantity: number;
+  min_stock_level: number;
+}
+
+/** GET /dashboard/summary yaniti (Faz 16). */
+export interface DashboardSummary {
+  todays_order_count: number;
+  pending_order_count: number;
+  todays_delivered_count: number;
+  todays_revenue: Decimal;
+  low_stock_products: DashboardLowStockProduct[];
+  active_deliveries_count: number;
+}
+
 /** POST /auth/login istek govdesi (company_slug bos ise Super Admin kapsami). */
 export interface LoginRequest {
   company_slug?: string | null;

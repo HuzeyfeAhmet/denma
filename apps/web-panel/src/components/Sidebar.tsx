@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 // aktif; digerleri gorunur ama "yakında" (disabled), ilgili faz tamamlandikca
 // aktiflesecek (bkz. docs/frontend-architecture.md — yeni sayfa ekleme deseni).
 const NAV_ITEMS: { label: string; href: string; enabled: boolean }[] = [
-  { label: "Dashboard", href: "/dashboard", enabled: false },
+  { label: "Dashboard", href: "/dashboard", enabled: true },
   { label: "Müşteriler", href: "/customers", enabled: false },
   { label: "Ürünler", href: "/products", enabled: false },
   { label: "Stok", href: "/stock", enabled: false },

@@ -339,3 +339,23 @@ Yeni bir mimari karar gerektiğinde buraya yeni bir ADR eklenir, numaralandırma
 **Decision:** Bu fazda tipler **elle** tutulur (`packages/shared-types/index.ts`). Gerekçe: proje ve API yüzeyi henüz küçük; otomatik codegen bir build adımı, bir araç bağımlılığı ve backend↔frontend arası bir senkronizasyon akışı ekler — bu aşamada getirisinden fazla karmaşıklık. Elle tutulan az sayıda tip, tek bir dosyada, gözden geçirilebilir biçimde durur.
 
 **Consequences:** Backend bir şemayı değiştirdiğinde `packages/shared-types` elle güncellenmelidir — bu, küçük ölçekte kabul edilebilir bir disiplin. API büyüdükçe (örn. Faz 16+ ile Dashboard/CRM/finans şemaları eklendikçe) bu elle senkronizasyon yükü artarsa, OpenAPI'den otomatik tip üretimine geçmek **AÇIK KARAR** olarak işaretlenmiştir — o noktada bu ADR "Superseded by" ile güncellenecektir. JSON serileştirme kuralları tiplerde belgelendi: UUID/datetime → `string`, `Decimal` → `string` (kayan nokta hatası API'ye sızmasın, bkz. ADR-025).
+
+---
+
+## ADR-032: Dashboard Yenileme Stratejisi — Basit Polling (Gerçek Zamanlı Değil)
+
+**Context:** Faz 16'da Dashboard, sürekli değişebilecek operasyonel verileri (bugünkü sipariş/ciro, aktif teslimatlar) gösteriyor. Verinin ne kadar "canlı" olması gerektiği bir karar noktasıydı: gerçek zamanlı push (WebSocket/SSE) mi, yoksa periyodik çekme (polling) mi?
+
+**Decision:** Bu fazda gerçek zamanlı güncelleme **kurulmadı**. `/dashboard` sayfası yüklenince veriyi bir kez çeker, bir "Yenile" butonu sunar ve **60 saniyede bir** basit `setInterval` polling ile arka planda tazeler. Gerekçe: bir su/tüp bayii dashboard'unda saniye-hassasiyetinde canlılık gereksinimi yok; polling basit, sunucuda ek altyapı (WebSocket bağlantı yönetimi, ölçekleme) gerektirmez.
+
+**Consequences:** WebSocket/SSE altyapısı, bağlantı durumu yönetimi ve bununla gelen karmaşıklık bu fazda eklenmedi. Gerçek zamanlı canlı güncelleme ihtiyacı doğarsa (örn. AI telefon sistemi devreye girip siparişler otomatik oluşmaya başladığında, Faz 23+), bu AÇIK KARAR yeniden değerlendirilecektir — o noktada polling'den push'a geçiş, mevcut BFF proxy'nin yanına bir gerçek zamanlı kanal eklenerek yapılabilir.
+
+---
+
+## ADR-033: Dashboard Ciro Rakamının İzin Kısıtı — AÇIK KARAR
+
+**Context:** Faz 16'da `GET /dashboard/summary` `todays_revenue` (günlük ciro) alanını da döndürüyor ve tüm endpoint `order.read` iznine bağlı — yani `operator` da ciroyu görebiliyor. Proje tanımında finans raporlarının ayrıca `finance.view` ile kısıtlanacağı öngörülmüştü (Faz 17). Soru: Dashboard'daki bu özet ciro rakamı da ayrı bir izinle mi kısıtlanmalı?
+
+**Decision:** Bu fazda ciro rakamı **ayrı bir izinle kısıtlanmadı** — dashboard'un geneliyle birlikte `order.read` altında kaldı. Gerekçe: buradaki ciro, ayrıntılı bir finans raporu değil, operasyonel bir özet göstergesidir (günün genel gidişatı). Operatörün günü takip ederken bu özeti görmesi makul kabul edildi.
+
+**Consequences / AÇIK KARAR:** "Dashboard'daki ciro rakamının ayrı bir izinle (örn. `finance.view`) kısıtlanması gerekip gerekmediği" bilinçli olarak **AÇIK KARAR** bırakıldı — gerçek kullanım geri bildirimiyle netleşecek. Eğer bir firma "operatörlerim ciroyu görmesin" derse, çözüm nettir: `dashboard_service` ciro alanını çağıranın izinlerine göre koşullu döndürür (örn. `finance.view` yoksa `null`), veya dashboard iki uca bölünür. Faz 17 (Finans) gelmeden bu tek taraflı kapatılmadı.
