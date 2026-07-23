@@ -14,8 +14,14 @@ from src.core.tenant import apply_tenant_scope
 from src.models.customer import Customer
 from src.models.order import Order, OrderPriority, OrderStatus
 from src.models.order_item import OrderItem
+from src.models.product import Product
 from src.models.user import User
-from src.schemas.order import OrderItemInput, OrderUpdateRequest
+from src.schemas.order import (
+    DeliveryItem,
+    DeliveryOrderResponse,
+    OrderItemInput,
+    OrderUpdateRequest,
+)
 from src.services import finance_service, stock_service
 
 # Bu rollerin (Faz 8'den beri) order.manage izni "her seyi yapabilir"
@@ -292,12 +298,18 @@ async def list_my_deliveries(
     include_delivered_today: bool = False,
     limit: int = 50,
     offset: int = 0,
-) -> list[Order]:
+) -> list[DeliveryOrderResponse]:
     """Teslimatçının 'benim teslimatlarım' görünümü. ÇİFT KATMANLI filtre:
     apply_tenant_scope (firma) VE deliverer_id == current_user.id — biri
     unutulsa/atlansa diğeri güvenlik ağı (bkz. docs/delivery-system.md).
     Varsayılan yalnız OUT_FOR_DELIVERY; include_delivered_today ile bugün teslim
-    ettikleri de referans amaçlı eklenir."""
+    ettikleri de referans amaçlı eklenir.
+
+    Yanıt ZENGİNLEŞTİRİLİR (müşteri adı/telefon, ürün adları): teslimatçının
+    customer.read/product.read izni yoktur, ama kendine atanan siparişlerin
+    teslimat bilgilerini görmeye yetkilidir. Zenginleştirme delivery-scoped'tur
+    ve teslimatçıya geniş bir okuma yetkisi VERMEZ (bkz.
+    docs/mobile-delivery-screen.md)."""
     stmt = apply_tenant_scope(
         select(Order)
         .options(selectinload(Order.items))
@@ -322,5 +334,60 @@ async def list_my_deliveries(
         stmt = stmt.where(Order.status == OrderStatus.OUT_FOR_DELIVERY.value)
 
     stmt = stmt.order_by(Order.created_at.desc()).limit(limit).offset(offset)
-    result = await db.execute(stmt)
-    return list(result.scalars().all())
+    orders = list((await db.execute(stmt)).scalars().all())
+    if not orders:
+        return []
+
+    # Müşteri ve ürün adlarını TEK sorguda toplu getir (N+1 yok), tenant-scoped.
+    customer_ids = {o.customer_id for o in orders}
+    product_ids = {item.product_id for o in orders for item in o.items}
+
+    customers = {
+        c.id: c
+        for c in (
+            await db.execute(
+                apply_tenant_scope(
+                    select(Customer).where(Customer.id.in_(customer_ids)), Customer, current_user
+                )
+            )
+        ).scalars()
+    }
+    products = {
+        p.id: p
+        for p in (
+            await db.execute(
+                apply_tenant_scope(
+                    select(Product).where(Product.id.in_(product_ids)), Product, current_user
+                )
+            )
+        ).scalars()
+    }
+
+    result: list[DeliveryOrderResponse] = []
+    for order in orders:
+        customer = customers.get(order.customer_id)
+        result.append(
+            DeliveryOrderResponse(
+                id=order.id,
+                status=order.status,
+                priority=order.priority,
+                delivery_address=order.delivery_address,
+                note=order.note,
+                customer_name=customer.full_name if customer else "",
+                customer_phone=customer.phone if customer else "",
+                items=[
+                    DeliveryItem(
+                        product_name=(
+                            products[item.product_id].name
+                            if item.product_id in products
+                            else "Bilinmeyen urun"
+                        ),
+                        quantity=item.quantity,
+                    )
+                    for item in order.items
+                ],
+                created_at=order.created_at,
+                delivered_at=order.delivered_at,
+            )
+        )
+    return result

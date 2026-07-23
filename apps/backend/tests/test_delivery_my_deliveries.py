@@ -26,6 +26,29 @@ async def _assign_and_ship(client, admin_headers, order_id, deliverer_id):
     await advance(client, admin_headers, order_id, "confirmed", "preparing", "out_for_delivery")
 
 
+async def test_my_deliveries_response_is_enriched(client):
+    """Yanıt müşteri adı/telefon ve ürün adlarıyla zenginleştirilmiş olmalı —
+    teslimatçının customer.read/product.read izni olmadan (Faz 20)."""
+    admin_headers, slug, unique = await setup_company(client)
+    d_id, d_headers = await create_teslimatci(client, admin_headers, slug, unique)
+
+    order = await create_order_ready(client, admin_headers, unique, quantity=4)
+    await _assign_and_ship(client, admin_headers, order["id"], d_id)
+
+    listing = (await client.get("/orders/my-deliveries", headers=d_headers)).json()
+    assert len(listing) == 1
+    card = listing[0]
+    assert card["id"] == order["id"]
+    assert card["customer_name"] == "M"  # helper full_name
+    assert card["customer_phone"].startswith("+90")  # normalize edilmis
+    assert card["delivery_address"] == "A"
+    assert len(card["items"]) == 1
+    assert card["items"][0]["product_name"].startswith("Urun")
+    assert card["items"][0]["quantity"] == 4
+    # unit_price gibi finansal alanlar teslimatci yanitinda YOK (yalniz teslimat bilgisi).
+    assert "unit_price_snapshot" not in card["items"][0]
+
+
 async def test_deliverer_sees_only_own_assigned_orders(client):
     admin_headers, slug, unique = await setup_company(client)
     d1_id, d1_headers = await create_teslimatci(client, admin_headers, slug, unique, suffix="a")

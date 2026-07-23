@@ -1,16 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { ACCESS_COOKIE, REFRESH_COOKIE } from "@/lib/cookies";
+import { ACCESS_COOKIE, REFRESH_COOKIE, ROLE_COOKIE } from "@/lib/cookies";
 
 // UYARI: Bu middleware SADECE kullanici deneyimi icindir (oturumu olmayan
-// birini /login'e yonlendirmek). GERCEK yetkilendirme DEGILDIR — o her zaman
-// backend'de (require_permission, Faz 8) uygulanir. Buradaki cookie varlik
-// kontrolu, jetonun gecerliligini DOGRULAMAZ; sadece "hic oturum yok"
-// halini yakalar (bkz. docs/frontend-architecture.md).
+// birini /login'e, teslimatciyi mobil ekrana yonlendirmek). GERCEK
+// yetkilendirme DEGILDIR — o her zaman backend'de (require_permission, Faz 8;
+// teslimatci sahiplik kisiti, Faz 19). Buradaki cookie'ler jetonun/rolun
+// gecerliligini DOGRULAMAZ (bkz. docs/mobile-delivery-screen.md).
+
+const DRIVER_HOME = "/my-deliveries";
+const ADMIN_HOME = "/orders";
+
+function homeFor(role: string | null): string {
+  return role === "teslimatci" ? DRIVER_HOME : ADMIN_HOME;
+}
+
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const hasSession =
     request.cookies.has(ACCESS_COOKIE) || request.cookies.has(REFRESH_COOKIE);
+  const role = request.cookies.get(ROLE_COOKIE)?.value ?? null;
 
   if (!hasSession && pathname !== "/login") {
     const url = request.nextUrl.clone();
@@ -20,8 +29,25 @@ export function middleware(request: NextRequest) {
 
   if (hasSession && pathname === "/login") {
     const url = request.nextUrl.clone();
-    url.pathname = "/orders";
+    url.pathname = homeFor(role);
     return NextResponse.redirect(url);
+  }
+
+  if (hasSession) {
+    const inDriverArea = pathname.startsWith(DRIVER_HOME);
+    if (role === "teslimatci" && !inDriverArea) {
+      // Teslimatci admin rotalarina (orders/dashboard/...) gitmeye calisirsa
+      // sade mobil ekrana geri yonlendirilir.
+      const url = request.nextUrl.clone();
+      url.pathname = DRIVER_HOME;
+      return NextResponse.redirect(url);
+    }
+    if (role && role !== "teslimatci" && inDriverArea) {
+      // Admin/operator teslimatci ekranina gitmeye calisirsa panele donar.
+      const url = request.nextUrl.clone();
+      url.pathname = ADMIN_HOME;
+      return NextResponse.redirect(url);
+    }
   }
 
   return NextResponse.next();

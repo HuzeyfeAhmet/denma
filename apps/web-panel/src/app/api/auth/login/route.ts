@@ -5,8 +5,10 @@ import { BACKEND_URL } from "@/lib/config";
 import {
   ACCESS_COOKIE,
   REFRESH_COOKIE,
+  ROLE_COOKIE,
   accessCookieOptions,
   refreshCookieOptions,
+  roleCookieOptions,
 } from "@/lib/cookies";
 
 // POST /api/auth/login
@@ -41,5 +43,18 @@ export async function POST(request: Request) {
   store.set(ACCESS_COOKIE, data.access_token, accessCookieOptions());
   store.set(REFRESH_COOKIE, data.refresh_token, refreshCookieOptions());
 
-  return NextResponse.json({ ok: true });
+  // Rolü backend'den al (sunucu-sunucu) — sb_role cookie'sine yaz (middleware'in
+  // rol-bazlı yönlendirmesi için, UX) ve yanıtta döndür (istemci login sonrası
+  // doğru ekrana yönlensin). Rol adı hassas değildir; JWT tarayıcıya sızmaz.
+  let role: string | null = null;
+  const meRes = await fetch(`${BACKEND_URL}/users/me`, {
+    headers: { Authorization: `Bearer ${data.access_token}` },
+    cache: "no-store",
+  });
+  if (meRes.ok) {
+    role = ((await meRes.json()) as { role: string | null }).role ?? null;
+    if (role) store.set(ROLE_COOKIE, role, roleCookieOptions());
+  }
+
+  return NextResponse.json({ ok: true, role });
 }

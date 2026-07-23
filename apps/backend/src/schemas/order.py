@@ -77,3 +77,28 @@ class OrderResponse(BaseModel):
         # Durum makinesi mantigi TEK yerde (core/order_state_machine.py) tanimli;
         # burada sadece turetilir. Frontend bunu okur, kendi kopyasini tutmaz.
         return _allowed_next_statuses(OrderStatus(self.status))
+
+
+class DeliveryItem(BaseModel):
+    product_name: str
+    quantity: int
+
+
+class DeliveryOrderResponse(BaseModel):
+    """Teslimatçının mobil ekranı (Faz 20) için ZENGİNLEŞTİRİLMİŞ sipariş görünümü.
+
+    Teslimatçının customer.read/product.read izni YOKTUR; bu yüzden müşteri adı/
+    telefon ve ürün adları burada (delivery-scoped, yani yalnız kendine atanan
+    siparişler için) sunucu tarafında zenginleştirilir — teslimatçıya geniş bir
+    okuma yetkisi VERMEDEN (bkz. docs/mobile-delivery-screen.md)."""
+
+    id: uuid.UUID
+    status: str
+    priority: str
+    delivery_address: str
+    note: str | None
+    customer_name: str
+    customer_phone: str
+    items: list[DeliveryItem]
+    created_at: datetime
+    delivered_at: datetime | None

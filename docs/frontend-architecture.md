@@ -79,3 +79,9 @@ Genel ilke: **İş mantığı asla frontend'de tekrar yazılmaz, backend'den tü
 ## Faz 16'ya Not
 
 Dashboard, bu fazdaki layout/BFF desenini **aynen** kullanacak — yeni bir auth/API çağrı mekanizması icat edilmeyecek. Yeni sayfa `(panel)/dashboard/page.tsx` olarak eklenir, `Sidebar`'daki "Dashboard" öğesi `enabled: true` yapılır, veriler `/api/backend/...` proxy'sinden çekilir.
+
+## Rol-Bazlı Route Grupları (Faz 20)
+
+`teslimatci` rolü, admin panelinden (sidebar'lı `(panel)` grubu) farklı, sade bir mobil ekran kullanır. Bunun için ikinci bir route grubu eklendi: `src/app/(driver)/` — sidebar'sız, tam ekran, mobil-öncelikli bir layout (`(driver)/layout.tsx`), altında `/my-deliveries` sayfası. Aynı BFF/auth altyapısı kullanılır (ayrı app **değil**, ADR-036).
+
+**Rol yönlendirmesi:** BFF login route'u backend'den rolü alıp `sb_role` (httpOnly, UX-only) cookie'sine yazar ve yanıtta döner; login sayfası role göre yönlendirir; `middleware.ts` sonraki navigasyonlarda `sb_role`'e bakarak teslimatçıyı `(driver)` alanında, admin/operatörü `(panel)` alanında tutar. Bu **yalnızca UX**tir — gerçek yetki backend'de (bkz. `docs/mobile-delivery-screen.md`). Detaylı ekran/akış açıklaması orada.

@@ -27,7 +27,10 @@ export default function LoginPage() {
         setError("Firma kodu, e-posta veya şifre hatalı.");
         return;
       }
-      router.push("/orders");
+      // Rol-bazlı yönlendirme (Faz 20): teslimatçı sade mobil ekrana, diğerleri
+      // tam panele. Bu yalnız UX; gerçek yetki backend'de.
+      const data = (await res.json()) as { ok: boolean; role: string | null };
+      router.push(data.role === "teslimatci" ? "/my-deliveries" : "/orders");
       router.refresh();
     } catch {
       setError("Bağlantı hatası. Lütfen tekrar deneyin.");

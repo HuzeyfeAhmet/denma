@@ -10,6 +10,7 @@ from src.models.order import OrderPriority, OrderStatus
 from src.models.user import User
 from src.schemas.order import (
     AssignDelivererRequest,
+    DeliveryOrderResponse,
     OrderCreateRequest,
     OrderResponse,
     OrderStatusUpdateRequest,
@@ -76,7 +77,7 @@ async def list_orders(
 # (ayni desen: api/customers.py /search, api/products.py /low-stock).
 @router.get(
     "/my-deliveries",
-    response_model=list[OrderResponse],
+    response_model=list[DeliveryOrderResponse],
     dependencies=[Depends(require_permission("delivery.view_own"))],
 )
 async def my_deliveries(

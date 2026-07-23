@@ -756,19 +756,31 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 ## FAZ 20 — Teslimat Mobil Ekranı
 
-**Durum:** ⬜ Başlanmadı
+**Durum:** ✅ Tamamlandı
 
 **Kapsam:**
-- Teslimatçıya özel, mobil-optimize API uç noktaları (görev listesi, konum güncelleme, teslim onayı)
+- Rol-bazlı yönlendirme: login (BFF) rolü backend'den alır, `sb_role` (httpOnly, UX-only) cookie'sine yazar + yanıtta döner; teslimatçı → `/my-deliveries`, diğerleri → `/orders`; `middleware.ts` navigasyonlarda rolü zorlar
+- `apps/web-panel/src/app/(driver)/` — sidebar'sız, mobil-öncelikli sade layout + `/my-deliveries` sayfası (büyük font/yüksek kontrast, `tel:` linki, öncelik rozeti)
+- "Teslim Edildi" akışı (çift-tıklama korumalı, toast, "bugün teslim ettiklerim" toggle)
+- Backend eklentileri: `UserResponse.role` (+ `GET /users` eager-load düzeltmesi), `GET /orders/my-deliveries` yanıtının **delivery-scoped zenginleştirilmesi** (`DeliveryOrderResponse`: müşteri adı/telefon, ürün adları — teslimatçıya geniş okuma yetkisi vermeden)
+- `docs/mobile-delivery-screen.md`, ADR-036
 
 **Kapsam Dışı:**
-- Frontend implementasyonu (Faz 22+)
+- Ayrı mobil app/PWA paketi (ADR-036), konum takibi/harita/bildirim
 
 **Kabul Kriterleri:**
-- [ ] Teslimatçı API'leri rol bazlı yetkilendirmeyle uçtan uca çalışıyor
-- [ ] İlgili testler yazıldı ve geçiyor
+- [x] Rol-bazlı yönlendirme çalışıyor (teslimatçı → `/my-deliveries`) — canlı: BFF login `role=teslimatci`, `sb_role` HttpOnly, gövdede JWT yok
+- [x] `/my-deliveries` sade, mobil-öncelikli, admin sidebar'ı yok
+- [x] "Teslim Edildi" butonu çalışıyor, çift-tıklama korumalı — canlı: PATCH delivered → 200, liste güncellendi
+- [x] `npm run build` tip hatasız geçiyor (`/my-deliveries` route derlendi)
+- [x] `docs/mobile-delivery-screen.md` Bölüm 7 içeriği mevcut
+- [x] Ayrı mobil app/paket oluşturulmadı (ADR-036)
+- [x] Backend regresyon yok — tam suite **249/249** (`APP_ENV=test`); `my-deliveries` zenginleştirmesi + `/users` rol düzeltmesi test edildi
+- [x] `phase/faz-20-teslimat-mobil-ekrani` branch'inde çalışıldı, commit atıldı, `main`'e merge edildi
 
-**Not (Faz 19'dan taşındı):** Mobil teslimatçı ekranı, Faz 19'daki `GET /orders/my-deliveries` ile listeyi çeker, "Teslim Edildi" butonu `PATCH /orders/{id}/status` (`{"status":"delivered"}`) çağırır. Backend zaten sahiplik/durum kısıtını (rol-kapsamlı) uyguladığı için frontend'in ekstra güvenlik kontrolüne ihtiyacı yok (bkz. `docs/delivery-system.md` "Faz 20'ye Not").
+**Not — kapsam netleştirmesi (master prompt esas):** Ön-taslakta Faz 20 "Teslimatçı Mobil Arayüz Backend API" idi (yalnız backend uçları). Gerçek master prompt Faz 20 = "Teslimat Mobil Ekranı" (frontend). Teslimatçı backend API'leri zaten Faz 19'da (`my-deliveries`, rol-kapsamlı `status`) kurulmuştu; bu faz onların **mobil arayüzünü** teslim etti. Ekran, Faz 19 backend yetkilendirmesine tamamen güvenir (frontend ek güvenlik yapmaz).
+
+**Not — e2e ortam kısıtı:** Playwright Chromium bu Windows sandbox'ında başlatılamadı (Faz 15 emsali); tarayıcı e2e'si yerine build + backend testleri + **tarayısız BFF akışı canlı doğrulaması** (teslimatçı login → rol yönlendirme → zenginleştirilmiş my-deliveries → teslim) sunuldu.
 
 **Bağımlılıklar:** Faz 19
 

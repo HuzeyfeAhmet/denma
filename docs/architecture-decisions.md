@@ -379,3 +379,15 @@ Yeni bir mimari karar gerektiğinde buraya yeni bir ADR eklenir, numaralandırma
 **Decision:** **Upsert** — `(company_id, report_date)` unique constraint'i ile bir güne **tek** rapor tutulur; aynı gün için ikinci `POST /reports/daily` mevcut kaydı **üzerine yazar**. Tarihsel sürüm versiyonlaması bu fazda **yapılmadı**. Gerekçe: MVP aşamasında raporun yeniden üretilmesi tipik olarak bir düzeltme ihtiyacıdır (geç giren gider, yanlış girilmiş kayıt sonrası storno); kullanıcı "günün son/doğru halini" ister, ara sürümlerin denetim geçmişini değil. Tam versiyonlama (her kapatmanın ayrı satırı + "hangisi geçerli" mantığı) ek karmaşıklıktır ve şu an bir talep yoktur.
 
 **Consequences:** Bir günün yalnızca en son kapatılmış hali saklanır; "saat kaçta hangi rakamlardı" izlenemez. İhtiyaç doğarsa (örn. denetim/uyumluluk gereği ara kapatmaların da saklanması), bu **AÇIK KARAR** olarak yeniden ele alınır: `(company_id, report_date)` unique'i kaldırılıp bir `version`/`superseded_at` alanı eklenerek append-only bir modele geçilebilir — o noktada bu ADR "Superseded by" ile güncellenir. `remaining_stock_snapshot` yine de her kapatmada o **anki** stoğu dondurduğu için, yeniden kapatma snapshot'ı da güncel ana taşır (bu bilinçlidir — "en son ne zaman kapattıysan o anki depo").
+
+---
+
+## ADR-036: Teslimatçı Mobil Ekranı — Ayrı Uygulama Değil, Aynı Panelde Rol-Bazlı Route
+
+**Context:** Faz 20'de teslimatçının kendi telefonundan kullanacağı sade bir ekran gerekiyordu. Seçenekler: (a) ayrı bir mobil uygulama (native, ya da bağımsız bir PWA paketi), (b) mevcut Next.js `apps/web-panel` içinde `teslimatci` rolü için farklı bir route/layout.
+
+**Decision:** **(b)** — ayrı bir uygulama/paket yapılmadı. Aynı `apps/web-panel` içinde bir `(driver)` route grubu ve sade (sidebar'sız, mobil-öncelikli) bir layout eklendi; `/my-deliveries` sayfası bunun altında. Teslimatçı da diğer roller gibi mevcut `/login`'den girer. Rol-bazlı yönlendirme: login (BFF) backend'den rolü alır, `sb_role` (httpOnly, düz metin rol adı — JWT **değil**) cookie'sine yazar ve yanıtta döner; istemci `teslimatci` ise `/my-deliveries`'e yönlendirir; `middleware.ts` sonraki navigasyonlarda `sb_role`'e göre teslimatçıyı mobil ekranda, admin'i panelde tutar.
+
+**Gerekçe:** Faz 15'te kurulan auth/BFF altyapısını (httpOnly cookie proxy, `[...path]` proxy) tekrar kurmamak; tek deployment/bakım yüzeyi; kod paylaşımı (tasarım sistemi, tipler). Ayrı bir app, aynı güvenlik/altyapıyı ikinci kez inşa etmeyi ve iki ayrı dağıtımı gerektirirdi — bu aşamada orantısız.
+
+**Consequences:** `sb_role` cookie'si ve middleware yönlendirmeleri **yalnızca UX**tir; güvenlik kararı bunlara dayanmaz (gerçek yetki backend'de — Faz 8/19). `sb_role`'ü elle değiştiren biri yalnız kendi arayüz yönlendirmesini bozar. Teslimatçının `customer.read`/`product.read` izni olmadığından, `GET /orders/my-deliveries` yanıtı backend'de delivery-scoped olarak zenginleştirildi (müşteri adı/telefon, ürün adları) — teslimatçıya geniş okuma yetkisi vermeden. İleride gerçek bir native/PWA ihtiyacı doğarsa, mevcut BFF API'leri (`/api/backend/*`) olduğu gibi kullanılabilir; bu karar o kapıyı kapatmaz.

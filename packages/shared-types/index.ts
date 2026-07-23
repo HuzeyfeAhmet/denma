@@ -92,6 +92,13 @@ export interface Product {
   updated_at: ISODateTime;
 }
 
+/** Sistem rol adları (Faz 6 seed). */
+export type RoleName =
+  | "super_admin"
+  | "firma_admini"
+  | "operator"
+  | "teslimatci";
+
 export interface User {
   id: UUID;
   company_id: UUID | null;
@@ -100,6 +107,28 @@ export interface User {
   phone: string | null;
   is_active: boolean;
   last_login_at: ISODateTime | null;
+  /** Rol adı — Faz 20 rol-bazlı yönlendirme için (UX, güvenlik değil). */
+  role: RoleName | null;
+}
+
+/** GET /orders/my-deliveries kalem özeti (Faz 20, zenginleştirilmiş). */
+export interface DeliveryItem {
+  product_name: string;
+  quantity: number;
+}
+
+/** GET /orders/my-deliveries — teslimatçının mobil ekranı için sipariş (Faz 20). */
+export interface DeliveryOrder {
+  id: UUID;
+  status: OrderStatus;
+  priority: OrderPriority;
+  delivery_address: string;
+  note: string | null;
+  customer_name: string;
+  customer_phone: string;
+  items: DeliveryItem[];
+  created_at: ISODateTime;
+  delivered_at: ISODateTime | null;
 }
 
 export interface Company {
