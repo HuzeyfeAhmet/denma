@@ -11,7 +11,7 @@ Bu doküman, gelir/gider defterini (`FinanceEntry`), sipariş teslimatında otom
 | `entry_type` | String (`income`/`expense`) | Yön |
 | `category` | String, NOT NULL | Serbest string; önerilen liste aşağıda |
 | `amount` | `Numeric(10,2)`, `CHECK > 0` | Her zaman pozitif; yön `entry_type`'tan gelir. **Asla `float`** (ADR-025) |
-| `entry_date` | Date, NOT NULL (default bugün) | `created_at`'ten farklı — geçmiş tarihli gider girilebilir (dünkü yakıt faturası bugün girilir) |
+| `entry_date` | Date, NOT NULL (default bugün) | `created_at`'ten farklı — geçmiş tarihli gider girilebilir (dünkü yakıt faturası bugün girilir). "Bugün" **UTC gün sınırına** göre belirlenir (`_today()`), sistemin geri kalanıyla (UTC `created_at`/`delivered_at`, Dashboard'un UTC "bugün" hesabı) tutarlı olsun diye — firma-yerel gün sınırı ileri bir iştir |
 | `description` | String, nullable | Serbest metin |
 | `reference_type` | String, nullable | Otomatik kayıtlar için (örn. `"order"`) |
 | `reference_id` | UUID, nullable | İlgili kaydın id'si |
@@ -57,6 +57,8 @@ Bir siparişin gelir kaydının yanlışlıkla iki kez oluşmasını önlemek i�
 ## 7. İzinler
 
 Finans modülü **yalnızca `firma_admini`'ye** açıktır (`operator`'e `finance.*` verilmez — proje tanımı "Operatör: sadece sipariş yönetebilir"). `POST /finance/entries` → `finance.manage`; `GET /finance/entries|summary|cash-balance` → `finance.view`. Operatörün tüm finans uçlarında **403** aldığı `tests/test_finance_permissions.py`'de doğrulanır.
+
+> **Önemli kapsam notu (dolaylı gelir kaydı):** `finance.manage`/`finance.view` izinleri sadece doğrudan finans endpoint erişimini kısıtlar; `order.manage` iznine sahip her rol, sipariş teslimatı yoluyla dolaylı olarak gelir kaydı oluşturabilir — bu kasıtlıdır. Yani bir `operator` bir siparişi `DELIVERED` yaptığında, `record_order_revenue` otomatik bir `order_revenue` gelir kaydı yazar (`created_by_user_id` o operatör olur). Operatör bu kaydı **göremez** (`GET /finance/*` → 403) ve elle finans kaydı **giremez** (`POST /finance/entries` → 403); yalnızca teslimat aksiyonunun doğal bir yan etkisi olarak sistemin otomatik gelir kaydını tetikler.
 
 ## Faz 18'e Not
 

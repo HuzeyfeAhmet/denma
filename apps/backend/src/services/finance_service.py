@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Literal
 
@@ -14,11 +14,19 @@ from src.models.user import User
 from src.schemas.finance import CashBalanceResponse, FinanceSummaryResponse
 
 ORDER_REVENUE_CATEGORY = "order_revenue"
-_ZERO = Decimal("0.00")
 
 
-def _q(value) -> Decimal:
+def _q(value: Decimal | int) -> Decimal:
     return Decimal(value).quantize(Decimal("0.01"))
+
+
+def _today() -> date:
+    # UTC gun siniri — sistemin geri kalaniyla (created_at/delivered_at UTC,
+    # Dashboard'un UTC "bugun" hesabi, Faz 16) TUTARLI. date.today() sunucu
+    # yerel saat dilimini kullanirdi ve gece yarisi civari UTC'yle caplasirdi.
+    # Firma-yerel gun siniri ileri bir istir (henuz firma timezone ayari yok,
+    # bkz. docs/finance-management.md).
+    return datetime.now(timezone.utc).date()
 
 
 async def create_manual_entry(
@@ -38,7 +46,7 @@ async def create_manual_entry(
         entry_type=entry_type,
         category=category,
         amount=amount,
-        entry_date=entry_date or date.today(),
+        entry_date=entry_date or _today(),
         description=description,
         created_by_user_id=current_user.id,
     )
@@ -73,7 +81,7 @@ async def record_order_revenue(
         entry_type=FinanceEntryType.INCOME,
         category=ORDER_REVENUE_CATEGORY,
         amount=total,
-        entry_date=date.today(),
+        entry_date=_today(),
         description=f"Siparis #{order.id} teslimati",
         reference_type="order",
         reference_id=order.id,
@@ -160,9 +168,13 @@ async def get_cash_balance(
     """Kasa = TÜM ZAMANLARIN kümülatif net bakiyesi (SUM(income) - SUM(expense)).
     Dönemsel DEĞİLDİR — gerçek nakit pozisyonunu temsil eder. as_of_date
     verilirse o tarihe (dahil) kadarki bakiye."""
+    # entry_type'i AÇIKÇA eşleştir (get_finance_summary ile TUTARLI): beklenm/
+    # tanımsız bir entry_type (örn. ileride eklenecek bir tür) sessizce gider
+    # sayılmasın — her iki fonksiyon da bilinmeyen türü 0 katkı kabul eder.
     signed_amount = case(
         (FinanceEntry.entry_type == FinanceEntryType.INCOME.value, FinanceEntry.amount),
-        else_=-FinanceEntry.amount,
+        (FinanceEntry.entry_type == FinanceEntryType.EXPENSE.value, -FinanceEntry.amount),
+        else_=0,
     )
     stmt = apply_tenant_scope(
         select(func.coalesce(func.sum(signed_amount), 0)).select_from(FinanceEntry),
