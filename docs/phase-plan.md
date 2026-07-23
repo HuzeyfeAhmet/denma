@@ -652,20 +652,31 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 ## FAZ 18 — Gün Sonu Raporu
 
-**Durum:** ⬜ Başlanmadı
+**Durum:** ✅ Tamamlandı
 
 **Kapsam:**
-- Günlük satış, tahsilat, stok özet raporları
-- Rapor üretimi ve dışa aktarma (PDF/Excel — format kararı bu fazda netleştirilir)
+- `DailyReport` modeli (`(company_id, report_date)` unique, dondurulmuş kayıt), `remaining_stock_snapshot` JSONB
+- `daily_report_service.generate_daily_report` — sipariş sayıları + Faz 17 `get_finance_summary`'nin **tekrar kullanımı** (kopya değil) + o anki stok snapshot + upsert; `get_daily_report`, `list_daily_reports`
+- `schemas/daily_report.py`, `api/daily_reports.py` (`POST /reports/daily`, `GET /reports/daily`, `GET /reports/daily/{date}`)
+- `report.manage`/`report.view` izinleri **yalnız firma_admini** (migration `d4e5f6a7b8c9`, operator'e verilmez — Faz 17 finans kısıtıyla tutarlı)
+- `docs/daily-report.md`, ADR-035 (upsert/versiyonlama yok)
 
 **Kapsam Dışı:**
-- İleri analitik/BI
+- Panel UI (Raporlar sayfası) — Faz 19.5'e bırakıldı
+- Otomatik/zamanlanmış (cron) kapatma — sadece manuel "tek tuşla"; PDF/Excel dışa aktarma ileri iş
 
 **Kabul Kriterleri:**
-- [ ] Gün sonu raporu uçtan uca üretiliyor
-- [ ] İlgili testler yazıldı ve geçiyor
-
-**Not (Faz 17'den taşındı):** Gün Sonu Raporu, Faz 17'deki `get_finance_summary()` ve `get_cash_balance()` fonksiyonlarını `entry_date=bugün` (`date_from=date_to=bugün`) ile çağıracak; ayrıca Faz 14'ten toplam sipariş/iptal sayısını, Faz 13'ten kalan stok özetini birleştirerek "tek tuşla gün sonu" raporunu üretecek. Finans verisi/endpoint'leri Faz 17'de hazır; birleştirme + dışa aktarma bu fazın işi (bkz. `docs/finance-management.md` "Faz 18'e Not").
+- [x] `DailyReport` mevcut, `(company_id, report_date)` unique
+- [x] `generate_daily_report` Faz 17'nin `get_finance_summary`'sini tekrar kullanıyor (mantığı kopyalamıyor) — canlı: rapor finans rakamları `GET /finance/summary` ile birebir aynı
+- [x] `remaining_stock_snapshot` donmuş JSONB — rapor sonrası stok 95→145 değişse bile snapshot **95'te dondu** (canlı + `test_daily_report_stock_snapshot`)
+- [x] Yeniden oluşturma (upsert) çalışıyor — aynı gün ikinci kapatma aynı kaydın üzerine yazıyor (ADR-035)
+- [x] `GET /reports/daily/{date}` otomatik oluşturmuyor, yoksa 404
+- [x] `report.manage`/`report.view` yalnız `firma_admini`'de (canlı: operator → 403)
+- [x] 6 test dosyası gerçek PostgreSQL'e karşı 9/9 geçti
+- [x] Faz 14/17 regresyon yok — tam suite **230/230** (`APP_ENV=test`)
+- [x] `docs/daily-report.md` Bölüm 7 içeriği + Dashboard farkı net
+- [x] Panel UI yazılmadı (Faz 19.5)
+- [x] `phase/faz-18-gun-sonu-raporu` branch'inde çalışıldı, commit atıldı, `main`'e merge edildi
 
 **Bağımlılıklar:** Faz 16, Faz 17
 
@@ -720,6 +731,8 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 **Not — kökeni (Faz 16'da işaretlenen plan boşluğu):** Bu faz, Faz 16'da (Dashboard) resmen not düşülen "panel sayfası boşluğu"nun karşılığıdır: proje tanımında listeli ama 30 fazlık ön-planda numaralandırılmamış modül sayfaları (CRM, Ürünler, Stok, Kullanıcılar, Finans, Raporlar, Ayarlar). Kullanıcı bu boşluğu **Faz 19.5** olarak plana bağladı — konumu bilinçlidir: backend bağımlılıkları (Finans=Faz 17, Raporlar/Gün Sonu=Faz 18, Teslimatçı=Faz 19) tamamlandıktan **sonra** gelir, böylece her sayfanın dayanacağı backend hazır olur. Bkz. `docs/dashboard.md` Bölüm 5.
 
 **Not — Faz 22 ile ilişki:** Faz 22 "Yönetim Paneli Frontend Temeli"nin çekirdeği (Next.js iskeleti, layout, BFF/auth, login, token saklama) zaten Faz 15'te teslim edildi; domain sayfaları ise bu faz (19.5) ile tamamlanıyor. Dolayısıyla Faz 22'nin kalan özgün kapsamı (varsa "rol bazlı sayfa erişimi"nin daha granüler bir refine'ı) Faz 22'nin gerçek master prompt'u geldiğinde netleşecek; bu bir AÇIK KARAR olarak duruyor.
+
+**Not (Faz 18'den taşındı):** Raporlar sayfası, Faz 18'deki `POST /reports/daily` (tek tuşla "günü kapat" butonu) ve `GET /reports/daily` (geçmiş raporlar listesi) + `GET /reports/daily/{date}` (rapor detayı) endpoint'lerini kullanacak; BFF proxy deseniyle (bkz. `docs/daily-report.md` "Faz 19.5'e Not").
 
 **Bağımlılıklar:** Faz 9, 10, 11, 12, 13, 15, 16, 17, 18, 19
 

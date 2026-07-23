@@ -4,6 +4,7 @@ from src.api.auth import router as auth_router
 from src.api.categories import router as categories_router
 from src.api.companies import router as companies_router
 from src.api.customers import router as customers_router
+from src.api.daily_reports import router as daily_reports_router
 from src.api.dashboard import router as dashboard_router
 from src.api.employees import router as employees_router
 from src.api.finance import router as finance_router
@@ -34,3 +35,4 @@ app.include_router(products_router)
 app.include_router(orders_router)
 app.include_router(dashboard_router)
 app.include_router(finance_router)
+app.include_router(daily_reports_router)
