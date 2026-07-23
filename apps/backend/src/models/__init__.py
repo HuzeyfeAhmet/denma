@@ -1,6 +1,7 @@
 from src.models.category import Category
 from src.models.company import Company
 from src.models.customer import Customer
+from src.models.finance_entry import FinanceEntry
 from src.models.order import Order
 from src.models.order_item import OrderItem
 from src.models.product import Product
@@ -13,6 +14,7 @@ __all__ = [
     "Category",
     "Company",
     "Customer",
+    "FinanceEntry",
     "Order",
     "OrderItem",
     "Product",

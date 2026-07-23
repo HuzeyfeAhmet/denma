@@ -616,22 +616,37 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 ## FAZ 17 — Finans Modülü
 
-**Durum:** ⬜ Başlanmadı
+**Durum:** ✅ Tamamlandı
 
 **Kapsam:**
-- Fatura/tahsilat modeli, cari hesap takibi
-- Ödeme durumu ile sipariş durumu ilişkisi
+- `FinanceEntry` modeli (immutable gelir/gider defteri, `Numeric`/`Decimal`, `amount > 0`) + `(company_id, reference_type, reference_id)` kısmi unique index (ADR-034)
+- `finance_service.py`: manuel kayıt, otomatik sipariş geliri (`record_order_revenue`, commit etmez), `get_finance_summary`, `get_cash_balance` (hepsi sorgu zamanında, `apply_tenant_scope`)
+- `order_service.update_order_status` genişletmesi — `DELIVERED` geçişinde aynı transaction'da otomatik gelir kaydı
+- `schemas/finance.py`, `api/finance.py` (`POST/GET /finance/entries`, `GET /finance/summary`, `/finance/cash-balance`)
+- `finance.manage`/`finance.view` izinleri **yalnız firma_admini** (migration `c1d2e3f4a5b6`, operator'e verilmez)
+- `docs/finance-management.md`, ADR-034 (çifte kayıt önleme)
 
 **Kapsam Dışı:**
-- Üçüncü parti ödeme entegrasyonu (kapsam bu fazda yok, AÇIK KARAR olarak ilgili fazda ele alınabilir)
+- Gün Sonu Raporu "tek tuşla" akışı (Faz 18), panel UI, fatura/e-fatura entegrasyonu (proje tanımında yok)
 
 **Kabul Kriterleri:**
-- [ ] Fatura/cari hesap CRUD uçtan uca çalışıyor
-- [ ] İlgili testler yazıldı ve geçiyor
+- [x] `FinanceEntry` mevcut, çifte kayıt önleme kısmi unique index'i çalışıyor (canlı + `test_finance_no_double_entry`)
+- [x] `record_order_revenue`, `DELIVERED` geçişinde **aynı transaction** içinde otomatik tetikleniyor (canlı: 3×45.50=136.50 gelir kaydı, `reference_type=order`)
+- [x] `get_finance_summary`/`get_cash_balance` doğru hesaplıyor, sorgu zamanında (`total_sales` vs `total_income` ayrımı; kasa kümülatif); `Numeric`/`Decimal`, asla `float`
+- [x] `finance.manage`/`finance.view` yalnız `firma_admini`'de, `operator`'de yok (canlı: operator → 403; `test_finance_permissions`)
+- [x] 7 test dosyası gerçek PostgreSQL'e karşı 19/19 geçti
+- [x] Faz 14 sipariş testleri regresyon göstermiyor — tam suite **221/221** (`order_service.py` değişti, özellikle kontrol edildi)
+- [x] `docs/finance-management.md` Bölüm 8'deki içerik mevcut
+- [x] Gün Sonu raporu / panel UI yazılmadı
+- [x] `phase/faz-17-finans-modulu` branch'inde çalışıldı, commit atıldı, `main`'e merge edildi
 
-**Not (Faz 14'ten taşındı, ADR-029 — ZORUNLU):** Finans/ciro hesaplamaları, `delivered` durumundaki siparişlerin `OrderItem.unit_price_snapshot * quantity` toplamları üzerinden yapılacak — `Product.sales_price`'ın **güncel** değeri ASLA kullanılmayacak, sipariş anındaki **snapshot** kullanılacak. Böylece bir ürünün fiyatı sonradan değişse bile geçmiş ciro sabit kalır (bkz. `docs/order-management.md` "Faz 17'ye Not", `docs/architecture-decisions.md` ADR-029).
+**Not (Faz 14'ten taşındı, ADR-029 — uygulandı):** Ciro, `delivered` siparişlerin `OrderItem.unit_price_snapshot * quantity` toplamı üzerinden hesaplanır — güncel `Product.sales_price` değil, snapshot (bkz. `docs/finance-management.md`).
 
-**Bağımlılıklar:** Faz 15
+**Not — master prompt Bölüm 9 tutarsızlığı:** Faz 17 master prompt'unun Bölüm 9'u "Faz 15-16'yı ⬜ Başlanmadı olarak işaretle" diyordu; ancak Faz 15 ve 16 zaten **✅ Tamamlandı** (master prompt'un kendi girişi de bunu kabul ediyor). Bu, master prompt'ta kalmış bayat bir talimattı; gerçeğe aykırı olduğu için Faz 15-16'nın ✅ durumu değiştirilmedi.
+
+**İleri iş notu (opsiyonel, Faz 17 kapsamı dışında):** Dashboard'un (Faz 16) "günlük ciro" kartı şu an doğrudan `Order`/`OrderItem`'dan hesaplıyor; ileride istenirse `finance_service.get_finance_summary(date_from=date_to=bugün)`'ün `total_sales`'ine bağlanabilir. İkisi de aynı snapshot kaynağından türediği için sonuç aynıdır; bu yalnız bir tek-kaynak sadeleştirmesidir, gerekli değildir.
+
+**Bağımlılıklar:** Faz 14 (Order/OrderItem)
 
 ---
 
@@ -649,6 +664,8 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 **Kabul Kriterleri:**
 - [ ] Gün sonu raporu uçtan uca üretiliyor
 - [ ] İlgili testler yazıldı ve geçiyor
+
+**Not (Faz 17'den taşındı):** Gün Sonu Raporu, Faz 17'deki `get_finance_summary()` ve `get_cash_balance()` fonksiyonlarını `entry_date=bugün` (`date_from=date_to=bugün`) ile çağıracak; ayrıca Faz 14'ten toplam sipariş/iptal sayısını, Faz 13'ten kalan stok özetini birleştirerek "tek tuşla gün sonu" raporunu üretecek. Finans verisi/endpoint'leri Faz 17'de hazır; birleştirme + dışa aktarma bu fazın işi (bkz. `docs/finance-management.md` "Faz 18'e Not").
 
 **Bağımlılıklar:** Faz 16, Faz 17
 

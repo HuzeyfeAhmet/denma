@@ -15,7 +15,10 @@ from src.models.order import Order, OrderPriority, OrderStatus
 from src.models.order_item import OrderItem
 from src.models.user import User
 from src.schemas.order import OrderItemInput, OrderUpdateRequest
-from src.services import stock_service
+from src.services import finance_service, stock_service
+
+# NOT: Bagimlilik TEK YONLU — order_service -> finance_service. finance_service
+# ASLA order_service'i import etmez (dairesel import onlenir, Faz 17 Bolum 5).
 
 
 def _now() -> datetime:
@@ -195,6 +198,10 @@ async def update_order_status(
             order.cancelled_at = _now()
         elif target_status == OrderStatus.DELIVERED:
             order.delivered_at = _now()
+            # KRITIK ENTEGRASYON (Faz 17): teslimat, AYNI transaction icinde
+            # otomatik bir gelir kaydi uretir. Durum degisikligi + gelir kaydi
+            # birlikte commit/rollback olur (bkz. docs/finance-management.md).
+            await finance_service.record_order_revenue(db, order, current_user)
 
         order.status = target_status
         await db.commit()

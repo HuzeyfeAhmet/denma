@@ -359,3 +359,13 @@ Yeni bir mimari karar gerektiğinde buraya yeni bir ADR eklenir, numaralandırma
 **Decision:** Bu fazda ciro rakamı **ayrı bir izinle kısıtlanmadı** — dashboard'un geneliyle birlikte `order.read` altında kaldı. Gerekçe: buradaki ciro, ayrıntılı bir finans raporu değil, operasyonel bir özet göstergesidir (günün genel gidişatı). Operatörün günü takip ederken bu özeti görmesi makul kabul edildi.
 
 **Consequences / AÇIK KARAR:** "Dashboard'daki ciro rakamının ayrı bir izinle (örn. `finance.view`) kısıtlanması gerekip gerekmediği" bilinçli olarak **AÇIK KARAR** bırakıldı — gerçek kullanım geri bildirimiyle netleşecek. Eğer bir firma "operatörlerim ciroyu görmesin" derse, çözüm nettir: `dashboard_service` ciro alanını çağıranın izinlerine göre koşullu döndürür (örn. `finance.view` yoksa `null`), veya dashboard iki uca bölünür. Faz 17 (Finans) gelmeden bu tek taraflı kapatılmadı.
+
+---
+
+## ADR-034: Sipariş Geliri Çifte Kayıt Önleme — Kısmi Unique Index
+
+**Context:** Faz 17'de bir sipariş `DELIVERED` olunca otomatik bir `order_revenue` gelir kaydı üretiliyor (`finance_service.record_order_revenue`). Aynı siparişin bu kaydı yanlışlıkla iki kez üretilirse ciro şişer — bu bir finansal veri bütünlüğü riskidir. Durum makinesi (Faz 14) `DELIVERED`'ı zaten terminal ve tek yönlü yaptığı için normal akışta bir sipariş iki kez teslim edilemez; ama uygulama katmanındaki bu garanti tek savunma hattı olarak bırakılmamalı.
+
+**Decision:** `FinanceEntry` üzerinde `(company_id, reference_type, reference_id)` sütunlarında **kısmi unique index** (`WHERE reference_type IS NOT NULL`) tanımlandı. Böylece aynı `(firma, "order", sipariş_id)` üçlüsüyle ikinci bir kayıt veritabanı seviyesinde reddedilir (`IntegrityError`). Index'in **kısmi** olması kritik: `reference_type IS NULL` olan manuel kayıtlar (elle girilen gelir/gider) bu kısıta tabi değildir — aynı kategoriden istenildiği kadar manuel kayıt girilebilir.
+
+**Consequences:** Bu, uygulama katmanı (durum makinesi) ile veritabanı katmanı (unique index) arasında **katmanlı savunma (defense in depth)** sağlar — biri atlansa/bozulsa bile diğeri çifte ciroyu engeller. `record_order_revenue` kendi transaction'ını açmadığı için, olası bir ihlal çağıranın (`update_order_status`) commit'inde `IntegrityError` olarak yüzeye çıkar ve tüm transaction (durum değişikliği dahil) geri alınır — yani "yarım" bir durum oluşmaz. Doğrulama: `tests/test_finance_no_double_entry.py` hem index'in çifte referanslı kaydı reddettiğini hem manuel (referanssız) kayıtların engellenmediğini kanıtlar.
