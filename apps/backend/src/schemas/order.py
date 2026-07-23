@@ -38,6 +38,10 @@ class OrderStatusUpdateRequest(BaseModel):
     status: OrderStatus
 
 
+class AssignDelivererRequest(BaseModel):
+    deliverer_id: uuid.UUID
+
+
 class OrderItemResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

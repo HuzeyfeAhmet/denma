@@ -684,22 +684,36 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 ## FAZ 19 — Teslimatçı Sistemi
 
-**Durum:** ⬜ Başlanmadı
+**Durum:** ✅ Tamamlandı
 
 **Kapsam:**
-- `Delivery` modeli, teslimatçıya atama, rota/sıralama
-- Teslimat durum güncelleme endpoint'leri
+- Yeni dar-kapsamlı izinler: `delivery.view_own`, `delivery.mark_delivered` — **yalnız `teslimatci`** (migration `e5f6a7b8c9d0`); `teslimatci` rolüne ilk kez gerçek yetki
+- `order_service.assign_deliverer` — atanan kullanıcının aynı-firma + aktif + `teslimatci` olduğunu doğrular; atama durum geçişinden ayrı (NEW iken bile atanabilir)
+- `order_service.update_order_status` **rol-kapsamlı genişletme** — teslimatci yalnız kendine atanan + `OUT_FOR_DELIVERY→DELIVERED`; başka her şey 403
+- `core/dependencies.require_any_permission` (OR-izin), `order_service.list_my_deliveries` (çift katman: tenant + sahiplik)
+- `api/orders.py`: `PATCH /orders/{id}/assign-deliverer`, `GET /orders/my-deliveries`, `PATCH /orders/{id}/status` (require_any_permission)
+- `docs/delivery-system.md`, `docs/multi-tenant-architecture.md`'ye "Rol-Kapsamlı Durum Geçişi" deseni
 
 **Kapsam Dışı:**
-- Teslimatçı mobil arayüz API detayları (Faz 20)
+- Mobil teslimatçı ekranı UI (Faz 20), panelde "teslimatçı ata" butonu (Faz 19.5), teslimatçı yönetimi (Faz 9'da `POST /employees` ile zaten var)
 
 **Kabul Kriterleri:**
-- [ ] Teslimat atama ve durum güncelleme uçtan uca çalışıyor
-- [ ] İlgili testler yazıldı ve geçiyor
+- [x] `delivery.view_own`/`delivery.mark_delivered` yalnız `teslimatci`'de
+- [x] `assign_deliverer` atanan kullanıcının aktif+teslimatci+aynı-firma olduğunu doğruluyor (canlı: operator/başka-firma/yok → 422)
+- [x] `update_order_status` teslimatci için sahiplik + `OUT_FOR_DELIVERY→DELIVERED` dışında her şeyi reddediyor (canlı: iptal → 403, başkasının siparişi → 403, ara geçiş → 403)
+- [x] `GET /orders/my-deliveries` çift katmanlı filtreleme (tenant + `deliverer_id == current_user.id`)
+- [x] `firma_admini`/`operator` yetkisi bu değişiklikten etkilenmiyor (regresyon: `test_delivery_admin_still_works` + tam suite)
+- [x] 6 test dosyası (18 test) gerçek PostgreSQL'e karşı geçti
+- [x] Faz 14/17 regresyon yok — tam suite **248/248** (`APP_ENV=test`)
+- [x] `docs/delivery-system.md` + `docs/multi-tenant-architecture.md` deseni mevcut
+- [x] Mobil/panel UI yazılmadı
+- [x] `phase/faz-19-teslimatci-sistemi` branch'inde çalışıldı, commit atıldı, `main`'e merge edildi
 
-**Not (Faz 14'ten taşındı):** `Order.deliverer_id` alanı Faz 14'te şema seviyesinde eklendi ama atama iş akışı (kim kime nasıl atanır) bu fazın konusu. Ayrıca `teslimatci` rolündeki eski `order.view` izni Faz 14'te bilinçli olarak `order.read`'e **dönüştürülmedi** — teslimatçının tüm firma siparişlerini değil SADECE kendi atanmış siparişlerini görmesi gerektiği için, bu izin/görünürlük kuralı bu fazda tasarlanacak (bkz. `docs/order-management.md` "Faz 19'a Not", migration `a1b2c3d4e5f6`).
+**Not (Faz 14'ten taşındı — kapatıldı):** `Order.deliverer_id` (Faz 14 şema) bu fazda gerçek atama/görünürlük mantığına bağlandı. `teslimatci` rolündeki eski `order.view` izni kaldırılmadı ama **kullanılmıyor** — teslimatçının görünürlüğü artık `delivery.view_own` + `my-deliveries`'in çift-katman filtresiyle sağlanıyor (tüm firma siparişlerini değil, yalnız kendine atananları görür).
 
-**Bağımlılıklar:** Faz 15
+**Not — kritik entegrasyon (Faz 17 zinciri):** Teslimatçının `DELIVERED` işlemi, Faz 17'nin otomatik gelir kaydını da tetikler (aynı transaction); `test_delivery_mark_delivered.py` bunu doğrular.
+
+**Bağımlılıklar:** Faz 15 (sipariş akışı), Faz 9 (çalışan yönetimi)
 
 ---
 
@@ -734,6 +748,8 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 **Not (Faz 18'den taşındı):** Raporlar sayfası, Faz 18'deki `POST /reports/daily` (tek tuşla "günü kapat" butonu) ve `GET /reports/daily` (geçmiş raporlar listesi) + `GET /reports/daily/{date}` (rapor detayı) endpoint'lerini kullanacak; BFF proxy deseniyle (bkz. `docs/daily-report.md` "Faz 19.5'e Not").
 
+**Not (Faz 19'dan taşındı):** Sipariş detay sayfasına bir "Teslimatçı Ata" kontrolü eklenecek (`PATCH /orders/{id}/assign-deliverer`); ayrıca bir "Teslimatçılar" özet sayfası (her teslimatçının aktif teslimat sayısı) düşünülebilir (bkz. `docs/delivery-system.md` "Faz 19.5'e Not").
+
 **Bağımlılıklar:** Faz 9, 10, 11, 12, 13, 15, 16, 17, 18, 19
 
 ---
@@ -751,6 +767,8 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 **Kabul Kriterleri:**
 - [ ] Teslimatçı API'leri rol bazlı yetkilendirmeyle uçtan uca çalışıyor
 - [ ] İlgili testler yazıldı ve geçiyor
+
+**Not (Faz 19'dan taşındı):** Mobil teslimatçı ekranı, Faz 19'daki `GET /orders/my-deliveries` ile listeyi çeker, "Teslim Edildi" butonu `PATCH /orders/{id}/status` (`{"status":"delivered"}`) çağırır. Backend zaten sahiplik/durum kısıtını (rol-kapsamlı) uyguladığı için frontend'in ekstra güvenlik kontrolüne ihtiyacı yok (bkz. `docs/delivery-system.md` "Faz 20'ye Not").
 
 **Bağımlılıklar:** Faz 19
 

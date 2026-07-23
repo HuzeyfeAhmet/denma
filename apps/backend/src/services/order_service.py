@@ -1,14 +1,15 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from src.core.exceptions import ConflictError, NotFoundError, ValidationError
+from src.core.exceptions import ConflictError, ForbiddenError, NotFoundError, ValidationError
 from src.core.order_state_machine import EDITABLE_STATUSES, is_transition_allowed
+from src.core.roles import RoleName
 from src.core.tenant import apply_tenant_scope
 from src.models.customer import Customer
 from src.models.order import Order, OrderPriority, OrderStatus
@@ -17,12 +18,47 @@ from src.models.user import User
 from src.schemas.order import OrderItemInput, OrderUpdateRequest
 from src.services import finance_service, stock_service
 
+# Bu rollerin (Faz 8'den beri) order.manage izni "her seyi yapabilir"
+# anlamina gelir; teslimatci ise DAR kapsamlidir (bkz.
+# _authorize_status_change, docs/delivery-system.md).
+_GENERAL_ORDER_MANAGERS = (RoleName.FIRMA_ADMINI, RoleName.OPERATOR, RoleName.SUPER_ADMIN)
+
 # NOT: Bagimlilik TEK YONLU — order_service -> finance_service. finance_service
 # ASLA order_service'i import etmez (dairesel import onlenir, Faz 17 Bolum 5).
 
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def _utc_today_bounds() -> tuple[datetime, datetime]:
+    start = _now().replace(hour=0, minute=0, second=0, microsecond=0)
+    return start, start + timedelta(days=1)
+
+
+def _authorize_status_change(
+    current_user: User, order: Order, current_status: OrderStatus, target_status: OrderStatus
+) -> None:
+    """ROL-KAPSAMLI DURUM GEÇİŞİ (Faz 19). require_permission()/require_any_
+    permission() sadece "bu endpoint'e genel erişim var mı" sorusuna cevap
+    verir; teslimatci için burada EK, satır-seviyesi bir sahiplik+durum kısıtı
+    uygulanır (order.deliverer_id == current_user.id ve yalnız
+    OUT_FOR_DELIVERY→DELIVERED). Bu ikinci katman her zaman servis fonksiyonunun
+    içinde, dependency'nin dışında yaşar (Faz 9 ASSIGNABLE_ROLES_BY_ADMIN ile
+    aynı felsefe — bkz. docs/multi-tenant-architecture.md "Rol-Kapsamlı Durum
+    Geçişi", docs/delivery-system.md)."""
+    role_name = current_user.role.name if current_user.role else None
+
+    if role_name == RoleName.TESLIMATCI:
+        if order.deliverer_id != current_user.id:
+            raise ForbiddenError("Bu siparis size atanmamis.")
+        if not (
+            current_status == OrderStatus.OUT_FOR_DELIVERY
+            and target_status == OrderStatus.DELIVERED
+        ):
+            raise ForbiddenError("Teslimatcilar sadece 'teslim edildi' islemini yapabilir.")
+    elif role_name not in _GENERAL_ORDER_MANAGERS:
+        raise ForbiddenError("Bu islem icin yetkiniz yok.")
 
 
 async def _get_order_scoped(db: AsyncSession, current_user: User, order_id: uuid.UUID) -> Order:
@@ -175,6 +211,10 @@ async def update_order_status(
     order = await _get_order_scoped(db, current_user, order_id)
     current_status = OrderStatus(order.status)
 
+    # Rol-kapsamlı yetki (teslimatci sahiplik+durum kısıtı) — durum makinesi
+    # kontrolünden ÖNCE (yetkisi olmayan biri "gecersiz gecis" değil, 403 almalı).
+    _authorize_status_change(current_user, order, current_status, target_status)
+
     if not is_transition_allowed(current_status, target_status):
         raise ConflictError(
             f"Gecersiz durum gecisi: '{current_status}' -> '{target_status}'."
@@ -210,3 +250,77 @@ async def update_order_status(
         raise
 
     return await _get_order_scoped(db, current_user, order.id)
+
+
+async def assign_deliverer(
+    db: AsyncSession, current_user: User, order_id: uuid.UUID, deliverer_id: uuid.UUID
+) -> Order:
+    """Siparişe teslimatçı atar (require_permission("order.manage") ile korunur).
+    Atama, durum geçişinden AYRI bir işlemdir — sipariş NEW iken bile önceden
+    (planlama amaçlı) teslimatçı atanabilir.
+
+    Doğrulama (ATLANAMAZ): deliverer_id, AYNI firmada (apply_tenant_scope),
+    AKTİF ve rolü 'teslimatci' olan bir kullanıcı olmalı — aksi halde bir sipariş
+    yanlışlıkla bir operatöre veya başka firmanın kullanıcısına 'atanabilirdi'."""
+    order = await _get_order_scoped(db, current_user, order_id)
+
+    stmt = apply_tenant_scope(
+        select(User).options(selectinload(User.role)).where(User.id == deliverer_id),
+        User,
+        current_user,
+    )
+    deliverer = (await db.execute(stmt)).scalar_one_or_none()
+    if (
+        deliverer is None
+        or not deliverer.is_active
+        or deliverer.role is None
+        or deliverer.role.name != RoleName.TESLIMATCI
+    ):
+        raise ValidationError(
+            "Gecersiz teslimatci: ayni firmada, aktif ve 'teslimatci' rolunde bir kullanici olmali."
+        )
+
+    order.deliverer_id = deliverer.id
+    await db.commit()
+    return await _get_order_scoped(db, current_user, order.id)
+
+
+async def list_my_deliveries(
+    db: AsyncSession,
+    current_user: User,
+    *,
+    include_delivered_today: bool = False,
+    limit: int = 50,
+    offset: int = 0,
+) -> list[Order]:
+    """Teslimatçının 'benim teslimatlarım' görünümü. ÇİFT KATMANLI filtre:
+    apply_tenant_scope (firma) VE deliverer_id == current_user.id — biri
+    unutulsa/atlansa diğeri güvenlik ağı (bkz. docs/delivery-system.md).
+    Varsayılan yalnız OUT_FOR_DELIVERY; include_delivered_today ile bugün teslim
+    ettikleri de referans amaçlı eklenir."""
+    stmt = apply_tenant_scope(
+        select(Order)
+        .options(selectinload(Order.items))
+        .where(Order.deliverer_id == current_user.id),
+        Order,
+        current_user,
+    )
+
+    if include_delivered_today:
+        today_start, today_end = _utc_today_bounds()
+        stmt = stmt.where(
+            or_(
+                Order.status == OrderStatus.OUT_FOR_DELIVERY.value,
+                and_(
+                    Order.status == OrderStatus.DELIVERED.value,
+                    Order.delivered_at >= today_start,
+                    Order.delivered_at < today_end,
+                ),
+            )
+        )
+    else:
+        stmt = stmt.where(Order.status == OrderStatus.OUT_FOR_DELIVERY.value)
+
+    stmt = stmt.order_by(Order.created_at.desc()).limit(limit).offset(offset)
+    result = await db.execute(stmt)
+    return list(result.scalars().all())

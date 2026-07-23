@@ -85,3 +85,15 @@ Faz 9 sonrası yapılan bir kod incelemesi, `apply_tenant_scope`'un "convention"
 2. **CI reflection testi:** `apps/backend/tests/test_tenant.py::test_every_concrete_model_except_company_inherits_tenant_mixin`, `Base.registry.mappers` üzerinde gezinip `Company` dışındaki her concrete model'in `TenantMixin`'den türediğini doğrular. Yeni bir model eklenip `TenantScopedBase`/`TenantMixin` unutulursa, bu test **her `pytest` çalıştırmasında** kırmızı yanar — kural artık sadece bir yorum satırı değil, otomatik doğrulanan bir invaryanttır.
 
 **Bilinçli olarak yapılmayan bir sertleştirme:** SQLAlchemy `do_orm_execute` event listener ile session seviyesinde "her `TenantMixin` sorgusu `company_id` filtresi içermek zorunda" kuralını runtime'da global olarak dayatmak değerlendirildi ama bu turda uygulanmadı — mimari karmaşıklığı ve login öncesi (`Company`/`Role` sorguları gibi) meşru filtresiz sorguları yanlışlıkla kırma riski, mevcut kazanca göre orantısız bulundu. İleride ihtiyaç doğarsa ayrı bir AÇIK KARAR olarak ele alınabilir.
+
+## Rol-Kapsamlı Durum Geçişi (Faz 19)
+
+`require_permission("...")` (ve `require_any_permission(...)`) dependency'si tek bir soruya cevap verir: **"Bu kullanıcının bu endpoint'e genel erişimi var mı?"** Bazı durumlarda bu yeterli değildir — ek, **satır-seviyesi** bir sahiplik/kapsam kontrolü gerekir. Bu ikinci katman **her zaman servis fonksiyonunun içinde**, dependency'nin dışında yaşar.
+
+Somut örnek (Faz 19, `order_service._authorize_status_change`): `PATCH /orders/{id}/status` hem `order.manage` (firma_admini/operator) hem `delivery.mark_delivered` (teslimatci) sahiplerine açıktır (kaba filtre: `require_any_permission("order.manage", "delivery.mark_delivered")`). Ama bir teslimatçı, endpoint'e girebilse bile:
+- yalnız **kendine atanan** siparişi (`order.deliverer_id == current_user.id`), ve
+- yalnız **`OUT_FOR_DELIVERY → DELIVERED`** geçişini
+
+yapabilir; başka her şey `403 Forbidden`. Bu ince-taneli kısıt endpoint dependency'sinde ifade edilemez (siparişin durumuna ve `deliverer_id`'sine bağlı, yani veriyi yükledikten sonra kontrol edilebilir) — bu yüzden servis fonksiyonunun içinde uygulanır.
+
+**Genel prensip:** "Bu endpoint'e girebilir mi?" → dependency (`require_permission`). "Bu **spesifik satıra/işleme** izni var mı?" → servis fonksiyonu içi kontrol. İkincisi, Faz 9'daki `ASSIGNABLE_ROLES_BY_ADMIN` (bir admin'in atayabileceği roller) ve Faz 11'deki tenant-scoped abone devri kısıtıyla aynı felsefedir. Tam açıklama: `docs/delivery-system.md` Bölüm 3.

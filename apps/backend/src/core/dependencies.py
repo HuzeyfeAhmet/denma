@@ -83,3 +83,31 @@ def require_permission(permission: str) -> Callable[..., Coroutine[Any, Any, Use
         raise ForbiddenError(f"Bu islem icin '{permission}' izni gerekiyor.")
 
     return _check
+
+
+def require_any_permission(*permissions: str) -> Callable[..., Coroutine[Any, Any, User]]:
+    """Verilen izinlerden EN AZ BIRINE sahip kullanicilari gecirir. Bir
+    endpoint'e birden fazla rolun (farkli izinlerle) girebildigi ama asil
+    ince-taneli kisitin servis katmaninda uygulandigi durumlar icin (Faz 19:
+    PATCH /orders/{id}/status hem order.manage hem delivery.mark_delivered
+    sahiplerine acik; teslimatci-ozel sahiplik/durum kisiti
+    order_service.update_order_status icinde — bkz. docs/delivery-system.md).
+
+    `super_admin` her zaman gecer (require_permission ile ayni istisna)."""
+
+    async def _check(current_user: User = Depends(get_current_user)) -> User:
+        if current_user.role is None:
+            raise ForbiddenError("Kullanicinin bir rolu tanimli degil.")
+
+        if current_user.role.name == RoleName.SUPER_ADMIN:
+            return current_user
+
+        user_permissions = current_user.role.permissions or []
+        if any(permission in user_permissions for permission in permissions):
+            return current_user
+
+        raise ForbiddenError(
+            f"Bu islem icin su izinlerden biri gerekiyor: {', '.join(permissions)}."
+        )
+
+    return _check
