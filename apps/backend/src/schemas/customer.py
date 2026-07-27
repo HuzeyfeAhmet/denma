@@ -57,3 +57,11 @@ class SubscriberHistoryResponse(BaseModel):
     changed_by_user_id: uuid.UUID
     note: str | None
     created_at: datetime
+
+
+class CustomerSummaryResponse(BaseModel):
+    # Türetilmiş özet (sorgu zamanında hesaplanır, ADR-023). Faz 19.5'te eklendi.
+    customer_id: uuid.UUID
+    total_order_count: int
+    last_order_date: datetime | None
+    favorite_product_name: str | None

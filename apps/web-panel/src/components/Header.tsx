@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -44,12 +45,20 @@ export function Header() {
         </p>
       </div>
 
-      <button
-        onClick={onLogout}
-        className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-      >
-        Çıkış Yap
-      </button>
+      <div className="flex items-center gap-2">
+        <Link
+          href="/change-password"
+          className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+        >
+          Şifre Değiştir
+        </Link>
+        <button
+          onClick={onLogout}
+          className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+        >
+          Çıkış Yap
+        </button>
+      </div>
     </header>
   );
 }

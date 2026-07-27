@@ -15,19 +15,22 @@ function homeFor(role: string | null): string {
   return role === "teslimatci" ? DRIVER_HOME : ADMIN_HOME;
 }
 
+// Oturum gerektirmeyen sayfalar (UX yönlendirmesi için).
+const PUBLIC_PATHS = new Set(["/login", "/register"]);
+
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const hasSession =
     request.cookies.has(ACCESS_COOKIE) || request.cookies.has(REFRESH_COOKIE);
   const role = request.cookies.get(ROLE_COOKIE)?.value ?? null;
 
-  if (!hasSession && pathname !== "/login") {
+  if (!hasSession && !PUBLIC_PATHS.has(pathname)) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);
   }
 
-  if (hasSession && pathname === "/login") {
+  if (hasSession && PUBLIC_PATHS.has(pathname)) {
     const url = request.nextUrl.clone();
     url.pathname = homeFor(role);
     return NextResponse.redirect(url);

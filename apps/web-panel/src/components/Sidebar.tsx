@@ -2,25 +2,39 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 
-// Proje tanimindaki tam sayfa listesi. Bu fazda (Faz 15) YALNIZCA "Siparişler"
-// aktif; digerleri gorunur ama "yakında" (disabled), ilgili faz tamamlandikca
-// aktiflesecek (bkz. docs/frontend-architecture.md — yeni sayfa ekleme deseni).
-const NAV_ITEMS: { label: string; href: string; enabled: boolean }[] = [
-  { label: "Dashboard", href: "/dashboard", enabled: true },
-  { label: "Müşteriler", href: "/customers", enabled: false },
-  { label: "Ürünler", href: "/products", enabled: false },
-  { label: "Stok", href: "/stock", enabled: false },
-  { label: "Siparişler", href: "/orders", enabled: true },
-  { label: "Teslimatlar", href: "/deliveries", enabled: false },
-  { label: "Finans", href: "/finance", enabled: false },
-  { label: "Raporlar", href: "/reports", enabled: false },
-  { label: "Kullanıcılar", href: "/users", enabled: false },
-  { label: "Ayarlar", href: "/settings", enabled: false },
+import type { RoleName } from "@su-tup-bayii/shared-types";
+
+// Faz 19.5: tüm modüller AKTİF (hiçbiri "yakında" değil). Bazı modüller yalnız
+// firma_admini'ye görünür (finance/reports/settings/employees) — bu SADECE UX;
+// gerçek kısıt backend'de (finance.view/report.view/employee.manage). Stok,
+// Ürünler sayfasına entegre edildi; teslimat yönetimi sipariş akışı üzerinden
+// (ayrı sayfa yok) — bkz. docs/frontend-architecture.md.
+const NAV_ITEMS: { label: string; href: string; adminOnly?: boolean }[] = [
+  { label: "Dashboard", href: "/dashboard" },
+  { label: "Siparişler", href: "/orders" },
+  { label: "Müşteriler", href: "/customers" },
+  { label: "Ürünler & Stok", href: "/products" },
+  { label: "Kullanıcılar", href: "/employees", adminOnly: true },
+  { label: "Finans", href: "/finance", adminOnly: true },
+  { label: "Raporlar", href: "/reports", adminOnly: true },
+  { label: "Ayarlar", href: "/settings", adminOnly: true },
 ];
 
 export function Sidebar() {
   const pathname = usePathname();
+  const [role, setRole] = useState<RoleName | null>(null);
+
+  useEffect(() => {
+    (async () => {
+      const res = await fetch("/api/backend/users/me");
+      if (res.ok) setRole(((await res.json()) as { role: RoleName | null }).role);
+    })();
+  }, []);
+
+  const isAdmin = role === "firma_admini" || role === "super_admin";
+  const items = NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin);
 
   return (
     <aside className="hidden w-60 shrink-0 border-r border-slate-200 bg-white md:flex md:flex-col">
@@ -32,34 +46,15 @@ export function Sidebar() {
       </div>
 
       <nav className="flex-1 space-y-1 p-3">
-        {NAV_ITEMS.map((item) => {
+        {items.map((item) => {
           const active = pathname === item.href || pathname.startsWith(item.href + "/");
-
-          if (!item.enabled) {
-            return (
-              <span
-                key={item.href}
-                className="flex items-center justify-between rounded-lg px-3 py-2 text-sm text-slate-400"
-                aria-disabled="true"
-                title="Yakında"
-              >
-                {item.label}
-                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-400">
-                  yakında
-                </span>
-              </span>
-            );
-          }
-
           return (
             <Link
               key={item.href}
               href={item.href}
               className={
                 "block rounded-lg px-3 py-2 text-sm font-medium transition " +
-                (active
-                  ? "bg-brand-50 text-brand-700"
-                  : "text-slate-700 hover:bg-slate-100")
+                (active ? "bg-brand-50 text-brand-700" : "text-slate-700 hover:bg-slate-100")
               }
             >
               {item.label}

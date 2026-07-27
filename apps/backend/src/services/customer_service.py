@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -10,9 +10,16 @@ from src.core.exceptions import ConflictError, NotFoundError, ValidationError
 from src.core.phone_utils import normalize_phone_number
 from src.core.tenant import apply_tenant_scope
 from src.models.customer import Customer
+from src.models.order import Order
+from src.models.order_item import OrderItem
+from src.models.product import Product
 from src.models.subscriber_history import SubscriberAction, SubscriberNumberHistory
 from src.models.user import User
-from src.schemas.customer import CustomerCreateRequest, CustomerUpdateRequest
+from src.schemas.customer import (
+    CustomerCreateRequest,
+    CustomerSummaryResponse,
+    CustomerUpdateRequest,
+)
 
 _DUPLICATE_PHONE_MESSAGE = "Bu telefon numarasi zaten kayitli."
 
@@ -79,6 +86,63 @@ async def get_customer(db: AsyncSession, current_user: User, customer_id: uuid.U
     if customer is None:
         raise NotFoundError("Musteri bulunamadi.")
     return customer
+
+
+async def get_customer_summary(
+    db: AsyncSession, current_user: User, customer_id: uuid.UUID
+) -> CustomerSummaryResponse:
+    """Musterinin turetilmis ozeti — SORGU ZAMANINDA hesaplanir (denormalize
+    DEGIL, ADR-023 karariyla tutarli): toplam siparis sayisi, son siparis
+    tarihi, favori urun (en cok adet sipariş edilen). Faz 10'da 'Faz 14+'ta
+    eklenecek' diye birakilan AÇIK KARAR bu fazda kapatildi."""
+    await get_customer(db, current_user, customer_id)  # tenant-scoped varlik kontrolu (404)
+
+    totals = (
+        await db.execute(
+            apply_tenant_scope(
+                select(func.count(Order.id), func.max(Order.created_at)).where(
+                    Order.customer_id == customer_id
+                ),
+                Order,
+                current_user,
+            )
+        )
+    ).one()
+    total_order_count, last_order_date = totals
+
+    # Favori urun: musterinin tum kalemlerinde en cok adet sipariş edilen urun.
+    fav = (
+        await db.execute(
+            apply_tenant_scope(
+                select(OrderItem.product_id, func.sum(OrderItem.quantity).label("total_qty"))
+                .join(Order, OrderItem.order_id == Order.id)
+                .where(Order.customer_id == customer_id)
+                .group_by(OrderItem.product_id)
+                .order_by(func.sum(OrderItem.quantity).desc())
+                .limit(1),
+                OrderItem,
+                current_user,
+            )
+        )
+    ).first()
+
+    favorite_product_name: str | None = None
+    if fav is not None:
+        product = (
+            await db.execute(
+                apply_tenant_scope(
+                    select(Product).where(Product.id == fav[0]), Product, current_user
+                )
+            )
+        ).scalar_one_or_none()
+        favorite_product_name = product.name if product else None
+
+    return CustomerSummaryResponse(
+        customer_id=customer_id,
+        total_order_count=total_order_count,
+        last_order_date=last_order_date,
+        favorite_product_name=favorite_product_name,
+    )
 
 
 async def update_customer(

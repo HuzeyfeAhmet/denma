@@ -85,3 +85,16 @@ Dashboard, bu fazdaki layout/BFF desenini **aynen** kullanacak — yeni bir auth
 `teslimatci` rolü, admin panelinden (sidebar'lı `(panel)` grubu) farklı, sade bir mobil ekran kullanır. Bunun için ikinci bir route grubu eklendi: `src/app/(driver)/` — sidebar'sız, tam ekran, mobil-öncelikli bir layout (`(driver)/layout.tsx`), altında `/my-deliveries` sayfası. Aynı BFF/auth altyapısı kullanılır (ayrı app **değil**, ADR-036).
 
 **Rol yönlendirmesi:** BFF login route'u backend'den rolü alıp `sb_role` (httpOnly, UX-only) cookie'sine yazar ve yanıtta döner; login sayfası role göre yönlendirir; `middleware.ts` sonraki navigasyonlarda `sb_role`'e bakarak teslimatçıyı `(driver)` alanında, admin/operatörü `(panel)` alanında tutar. Bu **yalnızca UX**tir — gerçek yetki backend'de (bkz. `docs/mobile-delivery-screen.md`). Detaylı ekran/akış açıklaması orada.
+
+## Faz 19.5 — Panel Sayfaları + Ortak UI Kiti
+
+Bu fazda sidebar'da "yakında" duran tüm modüller gerçek sayfalara dönüştü. Yeni mimari desen icat edilmedi; Faz 15-16-20'nin BFF proxy + tasarım sistemi tekrar kullanıldı. İki yeni paylaşılan altyapı parçası eklendi:
+
+- **`src/lib/api.ts`** — istemci tarafı BFF yardımcısı: `apiGet/apiPost/apiPatch` (path'e `/api/backend` önekini ekler, hata durumunda backend'in `{error:{message}}` zarfından okunabilir bir mesajla `ApiRequestError` fırlatır — `.status`/`.message`/`.code`). Tüm yeni sayfalar ham `fetch` yerine bunu kullanır.
+- **`src/components/ui.tsx`** — paylaşılan UI kiti: `Button` (primary/secondary/danger), `PageHeader`, `Card`, `TextField`/`SelectField`/`TextareaField`, `Modal`, `ErrorText`, `EmptyState`, `formatTRY`. Her modül sayfası bunları kullanır — tutarlı tasarım, her sayfanın kendi buton/modal/input'unu icat etmemesi için.
+
+**Eklenen sayfalar:**
+- Akış: `/register` (firma kaydı → otomatik giriş, BFF `/api/auth/register`), `/orders` üzerine "Yeni Sipariş" modalı (`NewOrderModal`, çoklu kalem + yetersiz stok 409 mesajı), `/change-password` (header'daki "Şifre Değiştir" linki), sipariş detayında (`/orders/[id]`) "Teslimatçı Ata" kontrolü (aktif teslimatçı listesinden seç → `PATCH /orders/{id}/assign-deliverer`; `order.manage` izni yoksa liste boş kalır ve bölüm gizlenir).
+- Modüller: `/customers` (CRM: arama, CRUD, detay = özet + abone geçmişi + abone no atama), `/products` (Ürünler & Stok: kategori filtresi, CRUD, stok hareketi + geçmiş; `stock_quantity` formda YOK — salt-okunur), `/employees` (çalışan CRUD, rol seçimi yalnız operator/teslimatci, teslimatçı için aktif teslimat sayımı), `/finance` (özet/kasa + gelir-gider), `/reports` (gün sonu kapatma + geçmiş + donmuş stok snapshot), `/settings` (firma profili/çalışma saatleri + AI placeholder).
+
+**Sidebar rol filtresi:** `Sidebar` artık `/users/me`'den rolü çekip `finance`/`reports`/`settings`/`employees` öğelerini yalnız `firma_admini`/`super_admin`'e gösterir (adminOnly bayrağı). Bu **UX**tir; gerçek kısıt backend izinlerindedir (`finance.view`/`report.view`/`employee.manage`). Stok, Ürünler sayfasına entegre edildi; ayrı bir "Teslimatlar" sayfası yok — aktif teslimatlar Dashboard kartından `/orders?status=out_for_delivery`'e ve teslimatçı bazında `/employees`'ten görülür.

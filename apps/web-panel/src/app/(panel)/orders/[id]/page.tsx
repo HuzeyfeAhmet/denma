@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
-import type { Customer, Order, OrderStatus, Product } from "@su-tup-bayii/shared-types";
+import type { Customer, Employee, Order, OrderStatus, Product } from "@su-tup-bayii/shared-types";
 
 import { StatusBadge, PriorityBadge } from "@/components/StatusBadge";
 import { STATUS_LABELS, formatCurrency, formatDateTime } from "@/lib/format";
@@ -13,6 +13,10 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
   const [order, setOrder] = useState<Order | null>(null);
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [products, setProducts] = useState<Record<string, string>>({});
+  // Teslimatçı ata (Faz 19.5): aktif teslimatçı listesi + seçim.
+  const [deliverers, setDeliverers] = useState<Employee[]>([]);
+  const [selectedDeliverer, setSelectedDeliverer] = useState("");
+  const [assigning, setAssigning] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [updating, setUpdating] = useState(false);
@@ -34,9 +38,10 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
       setLoading(true);
       const data = await loadOrder();
       if (data) {
-        const [custRes, prodRes] = await Promise.all([
+        const [custRes, prodRes, empRes] = await Promise.all([
           fetch(`/api/backend/customers/${data.customer_id}`),
           fetch("/api/backend/products?limit=200"),
+          fetch("/api/backend/employees?limit=200"),
         ]);
         if (custRes.ok) setCustomer(await custRes.json());
         if (prodRes.ok) {
@@ -44,6 +49,10 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
           const map: Record<string, string> = {};
           for (const p of list) map[p.id] = p.name;
           setProducts(map);
+        }
+        if (empRes.ok) {
+          const list = (await empRes.json()) as Employee[];
+          setDeliverers(list.filter((e) => e.role_name === "teslimatci" && e.is_active));
         }
       }
       setLoading(false);
@@ -70,6 +79,29 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
       setError("Bağlantı hatası.");
     } finally {
       setUpdating(false);
+    }
+  }
+
+  async function assignDeliverer() {
+    if (!selectedDeliverer) return;
+    setAssigning(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/backend/orders/${orderId}/assign-deliverer`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ deliverer_id: selectedDeliverer }),
+      });
+      if (!res.ok) {
+        setError("Teslimatçı atanamadı.");
+        return;
+      }
+      setOrder((await res.json()) as Order);
+      setSelectedDeliverer("");
+    } catch {
+      setError("Bağlantı hatası.");
+    } finally {
+      setAssigning(false);
     }
   }
 
@@ -147,6 +179,42 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
           <h2 className="mb-2 text-sm font-semibold text-slate-700">Teslimat</h2>
           <p className="text-sm text-slate-700">{order.delivery_address}</p>
           {order.note && <p className="mt-2 text-sm text-slate-500">Not: {order.note}</p>}
+
+          {/* Teslimatçı ata (Faz 19.5) — yalnız order.manage izni olan roller görür;
+              izin yoksa teslimatçı listesi boş kalır ve bölüm gizlenir. */}
+          <div className="mt-3 border-t border-slate-100 pt-3">
+            <p className="text-xs text-slate-400">Teslimatçı</p>
+            <p className="text-sm font-medium text-slate-800">
+              {order.deliverer_id
+                ? deliverers.find((d) => d.id === order.deliverer_id)?.full_name ??
+                  "Atanmış"
+                : "Atanmadı"}
+            </p>
+            {deliverers.length > 0 && order.status !== "delivered" && order.status !== "cancelled" && (
+              <div className="mt-2 flex items-center gap-2">
+                <select
+                  value={selectedDeliverer}
+                  onChange={(e) => setSelectedDeliverer(e.target.value)}
+                  data-testid="deliverer-select"
+                  className="flex-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm text-slate-800 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+                >
+                  <option value="">Teslimatçı seç…</option>
+                  {deliverers.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.full_name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  onClick={assignDeliverer}
+                  disabled={!selectedDeliverer || assigning}
+                  className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-brand-700 disabled:opacity-50"
+                >
+                  Ata
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </section>
 

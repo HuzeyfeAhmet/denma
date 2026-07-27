@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import type { Customer, Order, OrderStatus } from "@su-tup-bayii/shared-types";
 
+import { NewOrderModal } from "@/components/NewOrderModal";
 import { OrderCard } from "@/components/OrderCard";
 import {
   ACTIVE_STATUSES,
@@ -28,6 +29,9 @@ export default function OrdersPage() {
   const [customerQuery, setCustomerQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"" | OrderStatus>("");
   const [showClosed, setShowClosed] = useState(false);
+
+  // Yeni sipariş modalı (Faz 19.5).
+  const [newOrderOpen, setNewOrderOpen] = useState(false);
 
   const fetchOrders = useCallback(async () => {
     setLoading(true);
@@ -104,13 +108,27 @@ export default function OrdersPage() {
     <div className="space-y-5">
       <div className="flex items-center justify-between">
         <h1 className="text-lg font-semibold text-slate-900">Siparişler</h1>
-        <button
-          onClick={fetchOrders}
-          className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-        >
-          Yenile
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={fetchOrders}
+            className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+          >
+            Yenile
+          </button>
+          <button
+            onClick={() => setNewOrderOpen(true)}
+            className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-brand-700"
+          >
+            + Yeni Sipariş
+          </button>
+        </div>
       </div>
+
+      <NewOrderModal
+        open={newOrderOpen}
+        onClose={() => setNewOrderOpen(false)}
+        onCreated={fetchOrders}
+      />
 
       {/* Filtreler */}
       <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-card sm:grid-cols-2 lg:grid-cols-5">

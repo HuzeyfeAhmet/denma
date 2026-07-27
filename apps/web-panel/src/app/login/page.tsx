@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -114,7 +115,13 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <p className="mt-4 text-center text-xs text-slate-400">
+        <p className="mt-4 text-center text-sm text-slate-500">
+          Hesabın yok mu?{" "}
+          <Link href="/register" className="font-medium text-brand-700 hover:underline">
+            Kayıt ol
+          </Link>
+        </p>
+        <p className="mt-2 text-center text-xs text-slate-400">
           Süper Admin girişi için firma kodunu boş bırakın.
         </p>
       </div>

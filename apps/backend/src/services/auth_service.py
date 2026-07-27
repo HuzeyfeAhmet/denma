@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from src.core.exceptions import ConfigurationError, UnauthorizedError
+from src.core.exceptions import BadRequestError, ConfigurationError, UnauthorizedError
 from src.core.roles import RoleName
 from src.core.security import (
     InvalidTokenError,
@@ -162,3 +162,19 @@ async def refresh_tokens(db: AsyncSession, refresh_token: str) -> TokenResponse:
     # Rotating refresh token: yeni access + yeni refresh donulur; eski refresh
     # token stateless mimari geregi (bkz. core/security.py) yine de gecerli kalir.
     return _issue_tokens(user, role_name=user.role.name)
+
+
+async def change_password(
+    db: AsyncSession, current_user: User, *, current_password: str, new_password: str
+) -> None:
+    """Kullanicinin kendi sifresini degistirmesi. require_permission GEREKMEZ —
+    herkes kendi sifresini degistirebilir (get_current_user yeterli). Mevcut
+    sifre dogrulanir; yeni sifre Faz 7 politikasina tabidir (schema seviyesinde).
+
+    NOT: Refresh token'lar stateless oldugu icin (ADR-019) sifre degisikligi
+    mevcut oturumlari DUSURMEZ — token iptali/blacklist Faz 29'a ertelenmis bir
+    is (bkz. docs/auth-flow.md 'Ertelenen Guvenlik Konulari')."""
+    if not verify_password(current_password, current_user.hashed_password):
+        raise BadRequestError("Mevcut sifre yanlis.")
+    current_user.hashed_password = hash_password(new_password)
+    await db.commit()

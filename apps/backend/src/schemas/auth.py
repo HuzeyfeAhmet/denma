@@ -40,6 +40,16 @@ class RefreshRequest(BaseModel):
     refresh_token: str
 
 
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str
+
+    @field_validator("new_password")
+    @classmethod
+    def _check_new_password(cls, value: str) -> str:
+        return _validate_password_policy(value)
+
+
 class TokenResponse(BaseModel):
     access_token: str
     refresh_token: str

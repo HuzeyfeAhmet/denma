@@ -10,6 +10,7 @@ from src.models.user import User
 from src.schemas.customer import (
     CustomerCreateRequest,
     CustomerResponse,
+    CustomerSummaryResponse,
     CustomerUpdateRequest,
     SubscriberHistoryResponse,
     SubscriberNumberUpdateRequest,
@@ -88,6 +89,19 @@ async def get_customer(
     db: AsyncSession = Depends(get_db),
 ):
     return await customer_service.get_customer(db, current_user, customer_id)
+
+
+@router.get(
+    "/{customer_id}/summary",
+    response_model=CustomerSummaryResponse,
+    dependencies=[Depends(require_permission("customer.read"))],
+)
+async def get_customer_summary(
+    customer_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await customer_service.get_customer_summary(db, current_user, customer_id)
 
 
 @router.patch(

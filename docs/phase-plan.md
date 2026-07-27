@@ -719,7 +719,7 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 ## FAZ 19.5 — Panel Sayfaları Tamamlama
 
-**Durum:** ⬜ Başlanmadı
+**Durum:** ✅ Tamamlandı
 
 **Kapsam:**
 - CRM (müşteri) panel sayfası — Faz 10/11 backend'i üzerine
@@ -735,12 +735,14 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 - AI ayarlarının gerçek davranışı (Faz 26)
 
 **Kabul Kriterleri:**
-- [ ] Yedi sayfa da Faz 15-16'daki BFF proxy + tasarım sistemi desenini kullanıyor (yeni bir mekanizma icat edilmemiş)
-- [ ] Sidebar'daki tüm modüller artık aktif, hiçbiri "yakında" durumunda değil
-- [ ] Sayfalar birbirinden bağımsız olduğu için mümkün olduğunca paralel subagent ile inşa edilmiş
-- [ ] Her sayfa için ilgili backend'in yetki kurallarına (`require_permission`) uygun görünürlük/buton kısıtlaması var (hatırlatma: bu sadece UX, gerçek güvenlik backend'de)
-- [ ] Build/tip kontrolü geçiyor
-- [ ] `docs/frontend-architecture.md` güncellenmiş, her sayfa için kısa bir bölüm eklenmiş
+- [x] Yedi sayfa da Faz 15-16'daki BFF proxy + tasarım sistemi desenini kullanıyor (yeni bir mekanizma icat edilmemiş) — ortak `lib/api.ts` + `components/ui.tsx` kiti üzerinden
+- [x] Sidebar'daki tüm modüller artık aktif, hiçbiri "yakında" durumunda değil; `finance/reports/settings/employees` rol-filtreli (UX)
+- [x] Sayfalar birbirinden bağımsız olduğu için 4 paralel subagent ile inşa edilmiş (CRM, Ürünler&Stok, Kullanıcılar, Finans/Raporlar/Ayarlar)
+- [x] Her sayfa ilgili backend yetki kurallarına uygun görünürlük/buton kısıtlaması içeriyor (rol seçici yalnız operator/teslimatci; adminOnly sidebar filtresi) — hatırlatma: bu sadece UX, gerçek güvenlik backend'de
+- [x] Build/tip kontrolü geçiyor — `npm run build` 19 route tip hatasız derlendi
+- [x] `docs/frontend-architecture.md` güncellenmiş, Faz 19.5 bölümü + sayfa özetleri eklenmiş
+- [x] Ek: backend `POST /auth/change-password` + `GET /customers/{id}/summary` (ADR-023 kapandı) — 7 yeni test, tam regresyon 256/256
+- [x] Akış tamamlayıcıları: `/register` (firma kaydı), sipariş oluşturma modalı, `/change-password`, sipariş detayında "Teslimatçı Ata" kontrolü (Faz 19'dan taşınan not kapatıldı)
 
 **Not — kökeni (Faz 16'da işaretlenen plan boşluğu):** Bu faz, Faz 16'da (Dashboard) resmen not düşülen "panel sayfası boşluğu"nun karşılığıdır: proje tanımında listeli ama 30 fazlık ön-planda numaralandırılmamış modül sayfaları (CRM, Ürünler, Stok, Kullanıcılar, Finans, Raporlar, Ayarlar). Kullanıcı bu boşluğu **Faz 19.5** olarak plana bağladı — konumu bilinçlidir: backend bağımlılıkları (Finans=Faz 17, Raporlar/Gün Sonu=Faz 18, Teslimatçı=Faz 19) tamamlandıktan **sonra** gelir, böylece her sayfanın dayanacağı backend hazır olur. Bkz. `docs/dashboard.md` Bölüm 5.
 

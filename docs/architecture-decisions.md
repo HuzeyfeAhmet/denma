@@ -250,6 +250,8 @@ Yeni bir mimari karar gerektiğinde buraya yeni bir ADR eklenir, numaralandırma
 
 **Consequences:** Bu fazda `Customer` şemasında bu alanlar için **hiç yer açılmamıştır** (ne şema seviyesinde ne Pydantic seviyesinde) — YAGNI prensibi, Faz 9'daki "firma bazlı özel rol" kararıyla aynı gerekçe. Gerekçe: denormalize edilmiş alanlar, her sipariş oluştuğunda/güncellendiğinde senkronize edilmesi gereken ek bir tutarlılık yüküdür (hata payı yüksek); sorgu zamanında hesaplama, veri tutarlılığını veritabanı seviyesinde garanti eder ve senkronizasyon karmaşıklığından kaçınır. `docs/phase-plan.md`'deki Faz 14 notuna bu `summary` endpoint'i referansı eklenmiştir.
 
+**KAPANDI (Faz 19.5):** `GET /customers/{id}/summary` endpoint'i Faz 19.5'te eklendi — `customer_service.get_customer_summary`, `total_order_count`/`last_order_date`/`favorite_product_name`'i **sorgu zamanında** (`Order`/`OrderItem` üzerinde `func.count`/`func.max` ve en çok adet sipariş edilen ürün için `GROUP BY` + `ORDER BY sum(quantity) DESC LIMIT 1`) hesaplar; tenant-scoped, denormalize alan yok. Bu, bu ADR'nin AÇIK KARAR'ını kapatır. Doğrulama: `tests/test_customer_summary.py`. Frontend'de CRM müşteri detay ekranında (Faz 19.5) gösterilir.
+
 ---
 
 ## ADR-024: Abone Numarası Geçmişi — Ayrı Tablo (`SubscriberNumberHistory`)

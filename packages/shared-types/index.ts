@@ -172,3 +172,115 @@ export interface ApiError {
     details: Record<string, unknown> | null;
   };
 }
+
+// ---- Faz 19.5: panel sayfalarinin ihtiyac duydugu ek tipler ----
+
+/** Urun kategorisi (Faz 12). */
+export interface Category {
+  id: UUID;
+  company_id: UUID;
+  name: string;
+  is_active: boolean;
+  created_at: ISODateTime;
+  updated_at: ISODateTime;
+}
+
+/** GET /products/{id}/stock-movements ogesi (Faz 13). */
+export interface StockMovement {
+  id: UUID;
+  company_id: UUID;
+  product_id: UUID;
+  movement_type: "in" | "out";
+  quantity: number;
+  previous_quantity: number;
+  new_quantity: number;
+  reference_type: string | null;
+  reference_id: UUID | null;
+  note: string | null;
+  created_at: ISODateTime;
+}
+
+/** GET/POST /employees ögesi (Faz 9). role_name alanına dikkat (role değil). */
+export interface Employee {
+  id: UUID;
+  company_id: UUID | null;
+  email: string;
+  full_name: string;
+  phone: string | null;
+  role_name: RoleName | null;
+  is_active: boolean;
+  last_login_at: ISODateTime | null;
+}
+
+/** GET /customers/{id}/summary (Faz 19.5, ADR-023). */
+export interface CustomerSummary {
+  customer_id: UUID;
+  total_order_count: number;
+  last_order_date: ISODateTime | null;
+  favorite_product_name: string | null;
+}
+
+/** SubscriberNumberHistory ogesi (Faz 11). */
+export interface SubscriberHistoryEntry {
+  id: UUID;
+  subscriber_number: string;
+  customer_id: UUID | null;
+  action: "assigned" | "reassigned" | "removed";
+  previous_customer_id: UUID | null;
+  changed_by_user_id: UUID;
+  note: string | null;
+  created_at: ISODateTime;
+}
+
+/** GET /finance/entries ogesi (Faz 17). */
+export interface FinanceEntry {
+  id: UUID;
+  company_id: UUID;
+  entry_type: "income" | "expense";
+  category: string;
+  amount: Decimal;
+  entry_date: string; // YYYY-MM-DD
+  description: string | null;
+  reference_type: string | null;
+  reference_id: UUID | null;
+  created_by_user_id: UUID;
+  created_at: ISODateTime;
+}
+
+/** GET /finance/summary (Faz 17). */
+export interface FinanceSummary {
+  total_income: Decimal;
+  total_expense: Decimal;
+  total_sales: Decimal;
+  net: Decimal;
+}
+
+/** GET /finance/cash-balance (Faz 17). */
+export interface CashBalance {
+  balance: Decimal;
+  as_of_date: string | null;
+}
+
+/** GET /reports/daily ogesi (Faz 18). */
+export interface DailyReportStockItem {
+  product_id: UUID;
+  product_name: string;
+  stock_quantity: number;
+}
+
+export interface DailyReport {
+  id: UUID;
+  company_id: UUID;
+  report_date: string; // YYYY-MM-DD
+  total_order_count: number;
+  delivered_order_count: number;
+  cancelled_order_count: number;
+  total_sales: Decimal;
+  total_income: Decimal;
+  total_expense: Decimal;
+  net: Decimal;
+  remaining_stock_snapshot: DailyReportStockItem[];
+  generated_at: ISODateTime;
+  generated_by_user_id: UUID;
+  created_at: ISODateTime;
+}
