@@ -35,7 +35,8 @@ export function DeliveryCard({
       <div className="flex items-start justify-between gap-2">
         <h2 className="text-xl font-bold text-slate-900">{order.customer_name}</h2>
         {isUrgent && !done && (
-          <span className="shrink-0 rounded-lg bg-red-600 px-2.5 py-1 text-sm font-bold text-white">
+          // Faz 21: nabız animasyonlu görsel "alarm" (ses/push bildirim Faz 22).
+          <span className="shrink-0 animate-pulse rounded-lg bg-red-600 px-2.5 py-1 text-sm font-bold text-white">
             ACİL
           </span>
         )}

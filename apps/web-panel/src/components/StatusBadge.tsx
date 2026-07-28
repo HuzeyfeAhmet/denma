@@ -17,8 +17,10 @@ export function StatusBadge({ status }: { status: OrderStatus }) {
 
 export function PriorityBadge({ priority }: { priority: "normal" | "urgent" }) {
   if (priority !== "urgent") return null;
+  // Faz 21: hafif görsel "alarm" — nabız animasyonu. Gerçek zamanlı bildirim
+  // (ses/push) Faz 22'ye bırakıldı (bkz. docs/urgent-order-system.md).
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold text-white">
+    <span className="inline-flex animate-pulse items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold text-white">
       ● Acil
     </span>
   );

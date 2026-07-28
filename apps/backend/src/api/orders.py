@@ -12,6 +12,7 @@ from src.schemas.order import (
     AssignDelivererRequest,
     DeliveryOrderResponse,
     OrderCreateRequest,
+    OrderPriorityUpdateRequest,
     OrderResponse,
     OrderStatusUpdateRequest,
     OrderUpdateRequest,
@@ -135,6 +136,22 @@ async def assign_deliverer(
     db: AsyncSession = Depends(get_db),
 ):
     return await order_service.assign_deliverer(db, current_user, order_id, payload.deliverer_id)
+
+
+@router.patch(
+    "/{order_id}/priority",
+    response_model=OrderResponse,
+    # Sadece order.manage (firma_admini/operator/super_admin). Teslimatçı bir
+    # siparişi acil/normal yapamaz (Faz 21 test: test_order_priority_permissions).
+    dependencies=[Depends(require_permission("order.manage"))],
+)
+async def change_order_priority(
+    order_id: uuid.UUID,
+    payload: OrderPriorityUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await order_service.change_priority(db, current_user, order_id, payload.priority)
 
 
 @router.patch(

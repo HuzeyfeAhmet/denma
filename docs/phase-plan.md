@@ -810,7 +810,7 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 ## FAZ 21 — Acil Sipariş Sistemi
 
-**Durum:** ⬜ Başlanmadı
+**Durum:** ✅ Tamamlandı
 
 **Kapsam:**
 - `Order.priority` alanının (Faz 14'te eklendi) fiilen kullanılması: sıralama, filtreleme, görsel vurgulama
@@ -818,13 +818,21 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 **Kapsam Dışı:**
 - Yeni alan/migration
+- Gerçek zamanlı bildirim (ses/push/WebSocket) → Faz 22 (Bildirim Sistemi)
+- Önceliğe göre otomatik teslimatçı yeniden atama (proje tanımında yok)
 
 **Kabul Kriterleri:**
-- [ ] `URGENT` siparişler listelerde önceliklendiriliyor (testlerle kanıtlandı)
-- [ ] Şema değişikliği yapılmadığı doğrulandı
-- [ ] İlgili testler yazıldı ve geçiyor
+- [x] `GET /orders` ve `GET /orders/my-deliveries` `URGENT` siparişleri gerçekten önce döndürüyor — açık `CASE` ifadesiyle (enum sırasına güvenmeden), `test_order_priority_sort` ile kanıtlandı
+- [x] `PATCH /orders/{id}/priority` çalışıyor; `NEW/CONFIRMED/PREPARING/OUT_FOR_DELIVERY`'de izinli, terminal durumlarda 409 (`test_order_priority_change`)
+- [x] Şema değişikliği yapılmadığı doğrulandı (migration yok)
+- [x] Frontend: acil siparişler admin panosunda (`OrderCard`/`PriorityBadge`) ve teslimatçı ekranında (`DeliveryCard`) nabız (`animate-pulse`) + kırmızı vurguyla öne çıkıyor
+- [x] Sipariş detayında "Acil Yap / Normal Yap" toggle kontrolü var (terminal durumlarda gizli)
+- [x] Cross-tenant izolasyon + izin testleri (teslimatçı 403, operator 200) geçiyor
+- [x] Faz 14/19 regresyon yok — tam suite 264/264 (`APP_ENV=test`, gerçek PostgreSQL)
+- [x] `npm run build` tip hatasız (19 route)
+- [x] `docs/urgent-order-system.md` + ADR-037 yazıldı; gerçek bildirim Faz 22'ye devredildi
 
-**Not (Faz 14'ten taşındı):** `Order.priority` alanı (`normal`/`urgent`) Faz 14'te eklendi ve `GET /orders?priority=urgent` ile filtrelenebiliyor — bu fazda **şema değişikliği/migration gerekmeyecek**, sadece acil sipariş davranışı/UI'ı (listede üstte gösterme, görsel alarm) eklenecek (bkz. `docs/order-management.md` "Faz 21'e Not").
+**Not (Faz 14'ten taşındı):** `Order.priority` alanı (`normal`/`urgent`) Faz 14'te eklendi ve `GET /orders?priority=urgent` ile filtrelenebiliyor — bu fazda **şema değişikliği/migration gerekmedi**, sadece acil sipariş davranışı/UI'ı (listede üstte gösterme, görsel alarm, sipariş sonrası öncelik değiştirme) eklendi (bkz. `docs/urgent-order-system.md`, ADR-037).
 
 **Bağımlılıklar:** Faz 14
 
@@ -845,6 +853,10 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 - [ ] Login akışı uçtan uca çalışıyor
 - [ ] Rol bazlı sayfa erişimi doğrulandı
 - [ ] İlgili testler yazıldı ve geçiyor
+
+**Not (Faz 21'den taşındı — Bölüm 5):** Faz 21 acil siparişler için yalnızca **görsel** uyarı (nabız/renk) ekledi; gerçek zamanlı bildirim (yeni acil sipariş geldiğinde ses/push/WebSocket ile canlı güncelleme) o fazda **yapılmadı** ve mevcut sayfa yenileme/polling'e (Faz 16 AÇIK KARAR) bırakıldı. Master prompt'lar bu fazı **"Bildirim Sistemi"** olarak adlandırıyor; gerçek bir bildirim altyapısı kurulursa Faz 21'deki görsel uyarı da o sisteme bağlanmalı (bkz. `docs/urgent-order-system.md` "Faz 22'ye not").
+
+**AÇIK KARAR (isim uyumsuzluğu):** Bu taslak plandaki Faz 22 başlığı "Yönetim Paneli Frontend Temeli"dir, ancak o çekirdek (Next.js iskeleti/auth/BFF/login) zaten Faz 15'te, domain sayfaları Faz 19.5'te teslim edildi (bkz. Faz 19.5 notu). Master prompt akışı ise Faz 22'yi "Bildirim Sistemi" olarak ele alıyor. Bu numaralandırma/başlık çelişkisi, Faz 22'nin gerçek master prompt'u geldiğinde sessizce değil açıkça karara bağlanacak — burada bir AÇIK KARAR olarak işaretlendi.
 
 **Bağımlılıklar:** Faz 7, Faz 2
 

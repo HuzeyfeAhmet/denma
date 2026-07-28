@@ -393,3 +393,13 @@ Yeni bir mimari karar gerektiğinde buraya yeni bir ADR eklenir, numaralandırma
 **Gerekçe:** Faz 15'te kurulan auth/BFF altyapısını (httpOnly cookie proxy, `[...path]` proxy) tekrar kurmamak; tek deployment/bakım yüzeyi; kod paylaşımı (tasarım sistemi, tipler). Ayrı bir app, aynı güvenlik/altyapıyı ikinci kez inşa etmeyi ve iki ayrı dağıtımı gerektirirdi — bu aşamada orantısız.
 
 **Consequences:** `sb_role` cookie'si ve middleware yönlendirmeleri **yalnızca UX**tir; güvenlik kararı bunlara dayanmaz (gerçek yetki backend'de — Faz 8/19). `sb_role`'ü elle değiştiren biri yalnız kendi arayüz yönlendirmesini bozar. Teslimatçının `customer.read`/`product.read` izni olmadığından, `GET /orders/my-deliveries` yanıtı backend'de delivery-scoped olarak zenginleştirildi (müşteri adı/telefon, ürün adları) — teslimatçıya geniş okuma yetkisi vermeden. İleride gerçek bir native/PWA ihtiyacı doğarsa, mevcut BFF API'leri (`/api/backend/*`) olduğu gibi kullanılabilir; bu karar o kapıyı kapatmaz.
+
+---
+
+## ADR-037: Öncelik Sıralaması — Enum Sırasına Değil Açık CASE'e Dayanır
+
+**Context:** Faz 21'de "acil siparişler listede/teslimat ekranında en üstte görünmeli" bir sıralama garantisine dönüştü (önceden yalnızca görsel rozetti). `Order.priority` bir `String` kolonda `"normal"`/`"urgent"` değerlerini tutar. Naif çözüm `ORDER BY priority DESC` olurdu; ancak bu, veritabanının değerleri **alfabetik** sıralamasına güvenir (`"normal"` < `"urgent"` olduğundan `DESC` tesadüfen `urgent`'ı öne alır) — bu kırılgan bir tesadüftür: değerler yeniden adlandırılırsa (örn. `"acil"`, `"yuksek"`) ya da üçüncü bir seviye eklenirse sıralama sessizce bozulur.
+
+**Decision:** Sıralama, alfabetik/enum sırasına **güvenmeyen** açık bir ifadeye dayanır: `CASE WHEN priority = 'urgent' THEN 0 ELSE 1 END` (SQLAlchemy `case()`), ardından `created_at ASC` (aynı öncelik içinde FIFO). `order_service.list_orders` ve `list_my_deliveries` bu ortak `_PRIORITY_SORT_KEY` ifadesini kullanır.
+
+**Consequences:** Öncelik değerleri yeniden adlandırılsa veya araya yeni bir seviye girse bile, sıralama niyeti kodda açıkça görünür ve tek yerde (`_PRIORITY_SORT_KEY`) güncellenir. `created_at` yönü DESC'ten **ASC**'ye çevrildi (acil olmayanlarda da en eski sipariş önce — teslimat için mantıklı FIFO); bu değişiklik mevcut testlerde regresyon üretmedi (264/264). Ayrıntı: `docs/urgent-order-system.md`.

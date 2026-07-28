@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, case, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -152,6 +152,13 @@ async def create_order(
     return await _get_order_scoped(db, current_user, order.id)
 
 
+# Faz 21: Acil siparişler her listede EN ÜSTTE gelmeli (proje tanımı: "Acil
+# siparişler teslimat ekranında en üstte görünmelidir"). Enum'un tanım/alfabetik
+# sırasına GÜVENME — açık CASE ile URGENT=0 (önce), NORMAL=1 (sonra); ardından
+# created_at ASC (FIFO). Bkz. docs/architecture-decisions.md, docs/urgent-order-system.md.
+_PRIORITY_SORT_KEY = case((Order.priority == OrderPriority.URGENT.value, 0), else_=1)
+
+
 async def list_orders(
     db: AsyncSession,
     current_user: User,
@@ -178,7 +185,9 @@ async def list_orders(
     if created_to is not None:
         stmt = stmt.where(Order.created_at <= created_to)
 
-    stmt = stmt.order_by(Order.created_at.desc()).limit(limit).offset(offset)
+    stmt = (
+        stmt.order_by(_PRIORITY_SORT_KEY, Order.created_at.asc()).limit(limit).offset(offset)
+    )
     result = await db.execute(stmt)
     return list(result.scalars().all())
 
@@ -291,6 +300,32 @@ async def assign_deliverer(
     return await _get_order_scoped(db, current_user, order.id)
 
 
+# Faz 21: Öncelik yalnız terminal durumlarda kilitli. Bu, Faz 14'teki genel
+# edit-lock'tan (NEW/CONFIRMED) BİLİNÇLİ olarak daha geniştir — hazırlanırken ya
+# da yoldayken bile bir sipariş acil hale getirilip teslimat sırasında öne
+# alınabilmelidir (gerçek iş senaryosu, bkz. docs/urgent-order-system.md).
+_PRIORITY_LOCKED_STATUSES = (OrderStatus.DELIVERED, OrderStatus.CANCELLED)
+
+
+async def change_priority(
+    db: AsyncSession, current_user: User, order_id: uuid.UUID, priority: OrderPriority
+) -> Order:
+    """Siparişin önceliğini oluşturulduktan sonra değiştirir
+    (require_permission("order.manage") ile korunur). Terminal
+    (DELIVERED/CANCELLED) durumlarda ConflictError (409)."""
+    order = await _get_order_scoped(db, current_user, order_id)
+
+    if OrderStatus(order.status) in _PRIORITY_LOCKED_STATUSES:
+        raise ConflictError(
+            f"'{order.status}' durumundaki bir siparisin onceligi degistirilemez "
+            "(teslim edilmis veya iptal edilmis siparisler kilitlidir)."
+        )
+
+    order.priority = priority
+    await db.commit()
+    return await _get_order_scoped(db, current_user, order.id)
+
+
 async def list_my_deliveries(
     db: AsyncSession,
     current_user: User,
@@ -333,7 +368,9 @@ async def list_my_deliveries(
     else:
         stmt = stmt.where(Order.status == OrderStatus.OUT_FOR_DELIVERY.value)
 
-    stmt = stmt.order_by(Order.created_at.desc()).limit(limit).offset(offset)
+    stmt = (
+        stmt.order_by(_PRIORITY_SORT_KEY, Order.created_at.asc()).limit(limit).offset(offset)
+    )
     orders = list((await db.execute(stmt)).scalars().all())
     if not orders:
         return []

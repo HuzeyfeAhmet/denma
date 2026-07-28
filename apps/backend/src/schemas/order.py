@@ -42,6 +42,13 @@ class AssignDelivererRequest(BaseModel):
     deliverer_id: uuid.UUID
 
 
+class OrderPriorityUpdateRequest(BaseModel):
+    # Faz 21: sipariş oluşturulduktan SONRA aciliyet değiştirme. Servis katmanı,
+    # terminal (DELIVERED/CANCELLED) durumlarda değişikliği engeller — Faz 14'teki
+    # genel edit-lock'tan bilinçli olarak daha geniş (bkz. docs/urgent-order-system.md).
+    priority: OrderPriority
+
+
 class OrderItemResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

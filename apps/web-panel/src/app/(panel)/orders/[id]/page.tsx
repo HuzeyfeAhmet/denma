@@ -17,6 +17,7 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
   const [deliverers, setDeliverers] = useState<Employee[]>([]);
   const [selectedDeliverer, setSelectedDeliverer] = useState("");
   const [assigning, setAssigning] = useState(false);
+  const [changingPriority, setChangingPriority] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [updating, setUpdating] = useState(false);
@@ -79,6 +80,29 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
       setError("Bağlantı hatası.");
     } finally {
       setUpdating(false);
+    }
+  }
+
+  async function togglePriority() {
+    if (!order) return;
+    const next = order.priority === "urgent" ? "normal" : "urgent";
+    setChangingPriority(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/backend/orders/${orderId}/priority`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ priority: next }),
+      });
+      if (!res.ok) {
+        setError("Öncelik değiştirilemedi.");
+        return;
+      }
+      setOrder((await res.json()) as Order);
+    } catch {
+      setError("Bağlantı hatası.");
+    } finally {
+      setChangingPriority(false);
     }
   }
 
@@ -166,6 +190,36 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
             ))}
           </div>
         )}
+      </section>
+
+      {/* Oncelik (Faz 21) — sipariş sonrası acil/normal degistirme. Terminal
+          durumlarda (delivered/cancelled) kilitli; kontrol gizlenir. */}
+      <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-card">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-700">Öncelik</h2>
+            <p className="mt-0.5 text-sm text-slate-500">
+              {order.priority === "urgent"
+                ? "Bu sipariş ACİL olarak işaretli."
+                : "Normal öncelikli."}
+            </p>
+          </div>
+          {order.status !== "delivered" && order.status !== "cancelled" && (
+            <button
+              onClick={togglePriority}
+              disabled={changingPriority}
+              data-testid="priority-toggle"
+              className={
+                "shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium transition disabled:opacity-50 " +
+                (order.priority === "urgent"
+                  ? "border border-slate-300 text-slate-700 hover:bg-slate-50"
+                  : "bg-red-600 text-white hover:bg-red-700")
+              }
+            >
+              {order.priority === "urgent" ? "Normal Yap" : "Acil Yap"}
+            </button>
+          )}
+        </div>
       </section>
 
       {/* Musteri + teslimat */}
