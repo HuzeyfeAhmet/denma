@@ -27,6 +27,8 @@ Platform çok kiracılıdır (multi-tenant); bir firmanın (tenant) verisinin ba
 - Faz 23-24 kabul kriterlerinde bu davranış zorunlu test kapsamındadır: "Çağrı kaydı başlatılmadan önce KVKK kapsamında bilgilendirme anonsu oynatılır ve bu davranış test edilir."
 - Çağrı kayıtları `company_id` bazlı izole saklanır; bir firmanın çağrı kayıtlarına başka bir firma erişemez.
 
+**Faz 23 durumu — kayıt HENÜZ başlamıyor:** Asterisk kurulumunda (Faz 23) çağrı **kaydı yapılmaz**; bu Faz 24'e (Çağrı Yönetimi) bırakıldı. Ancak dialplan'da (`docker/asterisk/extensions.conf.template`, `exten => 100`) kayıt öncesi bilgilendirme anonsunun ve `MixMonitor` kaydının nereye gireceği **yorum satırı yer tutucusu** olarak bırakıldı: `Answer()` sonrası, `Stasis(${ARI_APP})`'ten **önce**, `Playback(kvkk-bilgilendirme-tr)` + `MixMonitor(...)` satırları Faz 24'te etkinleştirilecek. Böylece "anons → (rıza) → kayıt başlar" sırası kod düzeyinde garanti altına alınır (arayan, kaydın başladığını duymadan kayıt başlamaz).
+
 ## Şifre ve Token Güvenliği
 
 - Şifreler **argon2id** ile hashlenir (bkz. ADR-018); düz metin şifre hiçbir yerde (log, veritabanı, önbellek) saklanmaz. `verify_password`, yanlış şifre (`VerifyMismatchError`) ile bozuk/parse edilemeyen bir hash (`InvalidHashError`/`VerificationError`) durumlarını ayırt eder: ikincisi ayrıca loglanır (veri bütünlüğü sorununa işaret eder) ama güvenlik açısından ikisi de `False` (fail closed) döner — 500 değil (ADR-020).

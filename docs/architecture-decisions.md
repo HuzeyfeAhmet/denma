@@ -413,3 +413,33 @@ Yeni bir mimari karar gerektiğinde buraya yeni bir ADR eklenir, numaralandırma
 **Decision:** Kısa ömürlü, tek kullanımlık **ticket** deseni. (1) Frontend, WS açmadan önce BFF üzerinden (mevcut `httpOnly` cookie ile doğrulanmış) `POST /ws-ticket` çağırır. (2) Backend, kullanıcı+firma+rol'e bağlı, **60 sn** TTL'li, **tek kullanımlık** opak bir bilet üretir ve Redis'e yazar. (3) Frontend bileti query param olarak WS URL'ine ekler. (4) WS handler bileti **GETDEL** ile atomik doğrular ve **tüketir** (ikinci kullanım başarısız); geçersiz/tüketilmiş/süresi dolmuş bilet `4401` ile reddedilir. Gerçek JWT asla tarayıcıya gitmez.
 
 **Consequences:** ADR-030'un (BFF/httpOnly) prensibi WebSocket dünyasına taşınmış olur. Bilet kısa ömürlü ve tek kullanımlık olduğundan, query string'de görünse/loglansa/çalınsa bile değeri neredeyse sıfırdır (60 sn içinde ve yalnız bir kez kullanılabilir). Redis bu fazda ilk kez gerçek bir amaçla (health-check dışında) kullanılır; bilet deposu ve pub/sub aynı Redis'tir. Tarayıcının WS kök adresi `NEXT_PUBLIC_WS_URL` (public env) ile verilir çünkü `BACKEND_URL` sunucu-özeldir. `core/redis.py` istemcisine `socket_connect_timeout` eklendi (Redis outage'ında istekler 49 sn takılmasın); `socket_timeout` bilerek verilmedi — uzun-ömürlü pub/sub aboneliğini koparırdı. Ayrıntı: `docs/notification-system.md`.
+
+---
+
+## ADR-039: Asterisk Ayrı Bir Container/Servis
+
+**Context:** Faz 23'te telefon altyapısı (Asterisk PBX) eklendi. Asterisk'i backend süreciyle aynı container'da mı yoksa ayrı bir servis olarak mı çalıştıracağımıza karar vermek gerekti.
+
+**Decision:** Asterisk **ayrı bir Docker servisi** (`docker/asterisk/`, docker-compose'da `asterisk`), backend ile aynı ağda ama bağımsız bir konteyner. Backend ona yalnız **ARI** (HTTP 8088 + olay WebSocket) üzerinden bağlanır.
+
+**Consequences:** Telefon katmanı backend'den **bağımsız yeniden başlatılabilir/ölçeklenebilir** — bir backend deploy'u aktif çağrıları düşürmez, Asterisk'in yeniden başlatılması backend API'sini etkilemez. Farklı kaynak profilleri (Asterisk: gerçek-zamanlı medya/RTP; backend: I/O-bound API) ayrı ayrı ölçeklenebilir. Bedeli: iki servis arası ağ sınırı (ARI kimlik doğrulaması, WS bağlantı yönetimi) — ki bu zaten ARI'nin tasarlandığı kullanım biçimidir. SIP/RTP portları (5060/udp, 10000-10200/udp) yalnız Asterisk konteynerinde yayınlanır.
+
+---
+
+## ADR-040: SIP Trunk Sağlayıcısı — AÇIK KARAR (Faz 24 öncesi netleştirilmeli)
+
+**Context:** Gerçek PSTN/GSM çağrılarını almak için bir SIP trunk sağlayıcısı gerekir. Faz 23 başlangıcında gerçek bir sağlayıcı hesabı/kimlik bilgisi yoktu; Faz 0.5 spike'ı resmi olarak tamamlanmamıştı. Faz 1 ADR taslağı "Vodafone SIP trunk" niyetini yazmıştı ama bu bir hesap/sözleşme kararına bağlanmamıştı.
+
+**Decision (AÇIK KARAR):** Bu faz trunk kararıyla **bloklanmadı**. Asterisk, iki dahili PJSIP test endpoint'i (`9001`/`9002`, softphone ile) ile çalışır hale getirildi; gerçek trunk yapılandırması `pjsip_trunk.conf.template`'te **taslak** olarak hazır ve yalnız `SIP_TRUNK_ENABLED=true` iken devreye girer (secret'lar `.env`'den). **Trunk sağlayıcısı seçimi bekliyor** — aday: **Netgsm**, **Twilio Elastic SIP Trunking** veya **yerel bir GSM gateway**. **Faz 24 (Çağrı Yönetimi) öncesi netleştirilmelidir**; üretime taşımadan önce gerçek hesap + numara + faturalandırma modeli kararlaştırılmalıdır. Sessiz varsayım yapılmadı.
+
+**Consequences:** Geliştirme/test tamamen dahili endpoint'lerle ilerleyebilir. Trunk devreye alındığında config şeması **additive**tir (yeni endpoint/aor/auth/registration/identify blokları eklenir), mevcut dahili yapı değişmez — geri dönüşü zor bir karar bu fazda alınmadı. Trunk seçimi netleşince bu ADR "Superseded by" ile kapatılıp gerçek sağlayıcı ADR'ı eklenecek.
+
+---
+
+## ADR-041: SIP/TLS + SRTP — AÇIK KARAR (bu fazda UDP)
+
+**Context:** SIP sinyalleşmesi ve RTP medyası şifrelenmemiş (UDP/plain RTP) taşınabilir veya SIP/TLS + SRTP ile şifrelenebilir. Faz 23 iskeletinde dahili test endpoint'leri kullanılıyor.
+
+**Decision (AÇIK KARAR):** Bu fazda transport **UDP 5060** (şifrelemesiz), dahili/test kapsamı için yeterli. **Üretimde SIP/TLS + SRTP** değerlendirilecek — özellikle trunk (ADR-040) gerçek PSTN'e bağlandığında ve çağrılar internet üzerinden taşındığında. Sertifika yönetimi ve sağlayıcının TLS desteği o noktada netleşecek.
+
+**Consequences:** Dev/test basit kalır. Üretim öncesi (Faz 29 Production Hazırlığı veya trunk devreye alımı, hangisi önce) TLS/SRTP kararı verilmeli; `pjsip.conf` transport bloğu additive olarak `transport-tls` ile genişletilebilir.

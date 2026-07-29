@@ -1,0 +1,34 @@
+; Dialplan (Faz 23) — entrypoint yalnız ${ARI_APP}'i envsubst ile değiştirir;
+; ${EXTEN}, ${CALLERID(...)} gibi ifadeler Asterisk'e AİT olduğundan olduğu gibi
+; bırakılır. AI/konuşma mantığı YOK (Faz 25-26); burada yalnız karşılama +
+; Stasis'e (ARI) devretme ve dahili test yönlendirmesi var.
+
+[globals]
+
+;============================ DAHİLİ TEST ============================
+; 9001 <-> 9002 birbirini arar (softphone testi). 100 = AI asistan giriş noktası.
+[internal]
+exten => 9001,1,Dial(PJSIP/9001,20)
+exten => 9002,1,Dial(PJSIP/9002,20)
+
+; AI asistan giriş noktası (test için 100'ü ara). Şimdilik: karşıla → Stasis'e
+; devret (backend/asterisk_client bu çağrıyı ARI üzerinden görür). Ses/AI Faz 25-26.
+exten => 100,1,NoOp(AI asistan giris noktasi - Stasis'e devrediliyor)
+ same => n,Answer()
+ ; ----------------------------------------------------------------------
+ ; KVKK YER TUTUCU (Faz 24): Çağrı KAYDI başlamadan ÖNCE, arayan kişiye
+ ; "bu görüşme kayıt altına alınmaktadır" bilgilendirme anonsu BURADA çalınacak.
+ ; Kayıt (MixMonitor) ve bu anons Faz 24'te etkinleştirilecek — bkz.
+ ; docs/security-and-compliance.md "Çağrı kaydı ve KVKK".
+ ; same => n,Playback(kvkk-bilgilendirme-tr)
+ ; same => n,MixMonitor(${UNIQUEID}.wav)
+ ; ----------------------------------------------------------------------
+ same => n,Stasis(${ARI_APP})
+ same => n,Hangup()
+
+;=========================== GELEN TRUNK ============================
+; Trunk aktifse (SIP_TRUNK_ENABLED=true) gelen PSTN çağrıları buraya düşer ve
+; AI giriş noktasına yönlendirilir. Trunk kapalıysa bu context kullanılmaz.
+[from-trunk]
+exten => _X.,1,NoOp(Gelen trunk cagrisi: ${CALLERID(num)})
+ same => n,Goto(internal,100,1)

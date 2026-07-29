@@ -1,0 +1,14 @@
+; ARI (Asterisk REST Interface) — entrypoint envsubst ile üretir.
+; Backend (apps/backend/src/core/asterisk_client.py) buraya bağlanır.
+; Parola .env'den (${ARI_PASSWORD}) gelir; düz metin yazılmaz.
+[general]
+enabled = yes
+pretty = yes
+; allowed_origins yalnız gerekiyorsa; backend server-to-server bağlandığından
+; CORS gerekmez.
+
+[${ARI_USER}]
+type = user
+password = ${ARI_PASSWORD}
+; read_only = no → backend çağrıları kontrol edebilir (Faz 24+: answer, playback).
+read_only = no

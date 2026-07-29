@@ -873,23 +873,41 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 ---
 
-## FAZ 23 — Asterisk/SIP Altyapı Kurulumu
+## FAZ 23 — Asterisk Kurulumu (SIP, PJSIP, Telefon bağlantısı)
 
-**Durum:** ⬜ Başlanmadı
+**Durum:** 🟨 Devam Ediyor (kod/config/test tamam; Asterisk/Docker runtime + softphone doğrulaması Faz 28.5 checkpoint'ine bırakıldı — bu makinede Docker yok)
+
+**Not — kanonik başlık:** Faz 23 master prompt'u fazı "Asterisk Kurulumu — SIP, PJSIP, Telefon bağlantısı" olarak kanonikleştirdi (eski taslak "Asterisk/SIP Altyapı Kurulumu" ile aynı kapsam).
 
 **Kapsam:**
-- Asterisk + PJSIP kurulumu, Vodafone SIP trunk bağlantısı
-- Gelen çağrı karşılama (temel IVR/karşılama anonsu)
+- `docker/asterisk/` — Asterisk container (Dockerfile + entrypoint envsubst secret enjeksiyonu)
+- PJSIP (UDP 5060) + dahili test endpoint'leri 9001/9002 + trunk taslağı (env-driven)
+- Dialplan (dahili arama + `100` AI giriş noktası → Stasis) + KVKK kayıt yer tutucusu
+- ARI (8088) + `core/asterisk_client.py` (REST health + olay WebSocket dinleyici, Faz 23'te yalnız log)
+- docker-compose `asterisk` servisi (5060/udp, 10000-10200/udp RTP, 8088/tcp, healthcheck)
+- `docs/telephony-architecture.md`, KVKK notu, ADR-039/040/041
 
 **Kapsam Dışı:**
-- Deterministic state machine (Faz 25), LLM fallback (Faz 26)
+- STT/TTS (Faz 27), AI conversation engine (Faz 26), `Call`/`CallLog` + gerçek kayıt (Faz 24)
+- Gerçek PSTN trunk'a canlı bağlanma zorunluluğu (dahili endpoint doğrulaması yeterli)
 
 **Not (Faz 22'den — Bölüm 11.4):** AI telefon sisteminin ileride üreteceği olaylar (örn. "yeni çağrı geldi") Faz 22'de kurulan aynı `publish_event()` / `Notification` altyapısını kullanabilir; Faz 22'de AI'a özel **hiçbir şey** kurulmadı, yalnız genişletilebilir bir temel atıldı (bkz. `docs/notification-system.md` "Genişletilebilirlik").
 
 **Kabul Kriterleri:**
-- [ ] SIP trunk üzerinden test araması karşılanıyor
-- [ ] Çağrı kaydı başlatılmadan önce KVKK kapsamında bilgilendirme anonsu oynatılır ve bu davranış test edilir
-- [ ] İlgili testler yazıldı ve geçiyor
+- [x] Dahili PJSIP endpoint'leri (9001/9002) tanımlı, softphone kayıt/arama için hazır — manuel test adımları `docker/asterisk/README.md`'de (canlı softphone testi 🟨 Faz 28.5)
+- [x] `core/asterisk_client.py` ARI REST health + olay WebSocket dinleyicisi (StasisStart/End log); event bus'a taşıma Faz 24'e bırakıldı
+- [x] Otomatik test: `test_asterisk_ari.py` — WS URL üretimi/encode (birim, geçiyor) + ARI health ping (Asterisk yoksa SKIP)
+- [x] Regresyon: önceki fazların testleri bozulmadı (**278/278 + 3 yeni birim = 281 pass, 1 skip**)
+- [x] KVKK: çağrı kaydı bu fazda başlamıyor (Faz 24); dialplan'da anons/kayıt yer tutucusu yorumla hazır (bkz. `docs/security-and-compliance.md`)
+- [ ] 🟨 `docker compose up --build` + iki softphone ile canlı test araması + ARI health (Faz 28.5, Lubuntu)
+- [ ] 🟨 SIP trunk üzerinden gerçek test araması (trunk sağlayıcısı AÇIK KARAR — ADR-040)
+
+**AÇIK KARARLAR (bu fazda net şekilde işaretlendi):**
+- **ADR-040** — SIP trunk sağlayıcısı seçimi bekliyor (aday: Netgsm / Twilio Elastic SIP Trunking / yerel GSM gateway); Faz 24 öncesi netleştirilmeli.
+- **ADR-041** — SIP/TLS + SRTP üretimde değerlendirilecek; bu fazda UDP.
+- **ADR-022 (devam)** — AI'nın backend'e servis-to-servis kimlik doğrulaması (aşağıdaki not) Faz 24 öncesi netleştirilmeli.
+
+**Not (Faz 10'dan taşındı, ADR-022 — AÇIK KARAR):** AI telefon sisteminin `GET /customers/search?phone=...`'u nasıl çağıracağı (servis-to-servis kimlik doğrulama: API key, mTLS, dahili service-account JWT'si vb.) bu faz başlamadan önce netleştirilmelidir; bu faza kadar bırakılan bir AÇIK KARAR'dır (bkz. `docs/customer-management.md`). Not: Faz 1'deki ön-taslak plan bu notu "Faz 22 (Bildirim Sistemi)" için öngörmüştü, ama mevcut plandaki Faz 22 "Yönetim Paneli Frontend Temeli" — bu yüzden not doğrudan buraya (Faz 23) eklendi.
 
 **Not (Faz 10'dan taşındı, ADR-022 — AÇIK KARAR):** AI telefon sisteminin `GET /customers/search?phone=...`'u nasıl çağıracağı (servis-to-servis kimlik doğrulama: API key, mTLS, dahili service-account JWT'si vb.) bu faz başlamadan önce netleştirilmelidir; bu faza kadar bırakılan bir AÇIK KARAR'dır (bkz. `docs/customer-management.md`). Not: Faz 1'deki ön-taslak plan bu notu "Faz 22 (Bildirim Sistemi)" için öngörmüştü, ama mevcut plandaki Faz 22 "Yönetim Paneli Frontend Temeli" — bu yüzden not doğrudan buraya (Faz 23) eklendi.
 

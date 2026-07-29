@@ -42,6 +42,15 @@ class Settings(BaseSettings):
     jwt_access_token_expire_minutes: int = 15
     jwt_refresh_token_expire_days: int = 7
 
+    # Faz 23 - Asterisk ARI (Asterisk REST Interface). Backend, Asterisk'e bu
+    # HTTP/WebSocket arayuzuyle baglanir. Sifre .env'den gelir; asla koda
+    # yazilmaz (bkz. docs/telephony-architecture.md, ADR-039). ari_app, Asterisk
+    # dialplan'inda Stasis() ile eslesen uygulama adidir.
+    ari_base_url: str = "http://asterisk:8088"
+    ari_user: str = "backend"
+    ari_password: str = "changeme-ari-dev-only"
+    ari_app: str = "su-tup-bayii"
+
 
 # Bu placeholder degerler production'da KESINLIKLE kullanilmamalidir (bkz.
 # CLAUDE.md 4.7 "Varsayilan/placeholder secrets'i commit etme"). Gercek deger

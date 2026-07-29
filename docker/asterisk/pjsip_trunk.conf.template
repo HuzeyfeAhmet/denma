@@ -1,0 +1,39 @@
+; SIP TRUNK taslağı (Faz 23) — YALNIZ SIP_TRUNK_ENABLED=true iken entrypoint
+; tarafından pjsip.conf'a eklenir. Gerçek sağlayıcı hesabı henüz seçilmedi
+; (AÇIK KARAR, ADR-040): aday sağlayıcılar Netgsm / Twilio Elastic SIP Trunking /
+; yerel GSM gateway. Faz 24 öncesi netleştirilmeli.
+;
+; Secret'lar .env'den (${SIP_TRUNK_*}) enjekte edilir; bu dosyaya düz metin
+; parola/hesap bilgisi yazılmaz.
+
+[trunk-auth]
+type = auth
+auth_type = userpass
+username = ${SIP_TRUNK_USERNAME}
+password = ${SIP_TRUNK_PASSWORD}
+
+[trunk-aor]
+type = aor
+contact = sip:${SIP_TRUNK_HOST}
+
+[trunk]
+type = endpoint
+context = from-trunk
+disallow = all
+allow = ulaw
+allow = alaw
+outbound_auth = trunk-auth
+aors = trunk-aor
+from_user = ${SIP_TRUNK_FROM_NUMBER}
+
+[trunk-identify]
+type = identify
+endpoint = trunk
+match = ${SIP_TRUNK_HOST}
+
+[trunk-reg]
+type = registration
+outbound_auth = trunk-auth
+server_uri = sip:${SIP_TRUNK_HOST}
+client_uri = sip:${SIP_TRUNK_USERNAME}@${SIP_TRUNK_HOST}
+retry_interval = 60

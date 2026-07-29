@@ -39,16 +39,56 @@ services:
     networks:
       - platform-network
 
+  # Asterisk PBX (Faz 23) — telefon altyapısı. Backend'den AYRI bir servis:
+  # telefon katmanı backend'den bağımsız yeniden başlatılabilir/ölçeklenebilir
+  # (bkz. ADR-039). Backend ona ARI (8088) üzerinden bağlanır.
+  asterisk:
+    build:
+      context: .
+      dockerfile: docker/asterisk/Dockerfile
+    environment:
+      ARI_USER: ${ARI_USER}
+      ARI_PASSWORD: ${ARI_PASSWORD}
+      ARI_APP: ${ARI_APP}
+      EXT_9001_PASSWORD: ${EXT_9001_PASSWORD}
+      EXT_9002_PASSWORD: ${EXT_9002_PASSWORD}
+      ASTERISK_EXTERNAL_IP: ${ASTERISK_EXTERNAL_IP}
+      SIP_TRUNK_ENABLED: ${SIP_TRUNK_ENABLED}
+      SIP_TRUNK_HOST: ${SIP_TRUNK_HOST}
+      SIP_TRUNK_USERNAME: ${SIP_TRUNK_USERNAME}
+      SIP_TRUNK_PASSWORD: ${SIP_TRUNK_PASSWORD}
+      SIP_TRUNK_FROM_NUMBER: ${SIP_TRUNK_FROM_NUMBER}
+    ports:
+      - "5060:5060/udp"           # SIP
+      - "10000-10200:10000-10200/udp"  # RTP medya (rtp.conf ile eşleşir)
+      - "8088:8088/tcp"           # ARI / HTTP + WebSocket
+    healthcheck:
+      # ARI ayakta ve auth geçerli mi? (kimlik doğrulamalı basit HTTP ping)
+      test: ["CMD-SHELL", "curl -fsS -u \"$${ARI_USER}:$${ARI_PASSWORD}\" http://localhost:8088/ari/asterisk/info || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - platform-network
+
   backend:
     build:
       context: .
       dockerfile: docker/backend/Dockerfile
+    environment:
+      # Backend, Asterisk'e container ağı üzerinden (servis adı) bağlanır.
+      ARI_BASE_URL: http://asterisk:8088
+      ARI_USER: ${ARI_USER}
+      ARI_PASSWORD: ${ARI_PASSWORD}
+      ARI_APP: ${ARI_APP}
     ports:
       - "${BACKEND_PORT}:8000"
     depends_on:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      asterisk:
         condition: service_healthy
     networks:
       - platform-network

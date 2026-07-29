@@ -1,0 +1,58 @@
+; PJSIP yapılandırması (Faz 23) — entrypoint tarafından envsubst ile üretilir.
+; Secret'lar (endpoint parolaları) .env'den ${...} olarak enjekte edilir; bu
+; dosyaya düz metin parola YAZILMAZ (Bölüm 3, ADR-025/secrets kuralı).
+
+;=============================== TRANSPORT ===============================
+; UDP 5060. TLS bu fazda zorunlu değil — AÇIK KARAR olarak ADR-041'de not düşüldü
+; (üretimde SIP/TLS + SRTP değerlendirilecek).
+[transport-udp]
+type = transport
+protocol = udp
+bind = 0.0.0.0:5060
+; NAT arkasındaysa dışa görünen IP (yerelde boş bırakılabilir).
+external_media_address = ${ASTERISK_EXTERNAL_IP}
+external_signaling_address = ${ASTERISK_EXTERNAL_IP}
+
+;===================== DAHİLİ TEST ENDPOINT'LERİ ========================
+; 9001 ve 9002 — softphone (Zoiper/Linphone) ile kayıt olup birbirini arayarak
+; test edilir (bkz. docs/telephony-architecture.md "Manuel test").
+
+[9001]
+type = endpoint
+context = internal
+disallow = all
+allow = ulaw
+allow = alaw
+auth = 9001-auth
+aors = 9001
+
+[9001-auth]
+type = auth
+auth_type = userpass
+username = 9001
+password = ${EXT_9001_PASSWORD}
+
+[9001]
+type = aor
+max_contacts = 1
+remove_existing = yes
+
+[9002]
+type = endpoint
+context = internal
+disallow = all
+allow = ulaw
+allow = alaw
+auth = 9002-auth
+aors = 9002
+
+[9002-auth]
+type = auth
+auth_type = userpass
+username = 9002
+password = ${EXT_9002_PASSWORD}
+
+[9002]
+type = aor
+max_contacts = 1
+remove_existing = yes
