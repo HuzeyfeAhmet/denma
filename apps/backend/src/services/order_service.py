@@ -22,7 +22,7 @@ from src.schemas.order import (
     OrderItemInput,
     OrderUpdateRequest,
 )
-from src.services import finance_service, stock_service
+from src.services import finance_service, notification_service, stock_service
 
 # Bu rollerin (Faz 8'den beri) order.manage izni "her seyi yapabilir"
 # anlamina gelir; teslimatci ise DAR kapsamlidir (bkz.
@@ -77,6 +77,29 @@ async def _get_order_scoped(db: AsyncSession, current_user: User, order_id: uuid
     if order is None:
         raise NotFoundError("Siparis bulunamadi.")
     return order
+
+
+# Faz 22: acil sipariş bildirimi iki role birden gider. `recipient_role` tek bir
+# string olduğundan iki role tek kayıtla hedeflenemez — bilinçli olarak iki ayrı
+# bildirim oluşturulur (bkz. notification_service, docs/notification-system.md).
+_URGENT_ORDER_RECIPIENT_ROLES = (RoleName.FIRMA_ADMINI.value, RoleName.OPERATOR.value)
+
+
+async def _notify_urgent_order(db: AsyncSession, order: Order) -> None:
+    """Bir sipariş acil hale geldiğinde (oluşturma veya NORMAL→URGENT geçişi)
+    firma_admini ve operator rollerine birer bildirim oluşturur. COMMIT ETMEZ —
+    tetikleyen işlemin transaction'ına dahildir."""
+    for role in _URGENT_ORDER_RECIPIENT_ROLES:
+        await notification_service.create_notification(
+            db,
+            company_id=order.company_id,
+            notification_type="order_urgent",
+            title="Acil sipariş",
+            message=f"Acil öncelikli bir sipariş var (adres: {order.delivery_address}).",
+            recipient_role=role,
+            reference_type="order",
+            reference_id=order.id,
+        )
 
 
 async def create_order(
@@ -144,6 +167,10 @@ async def create_order(
                     unit_price_snapshot=product.sales_price,
                 )
             )
+        # Faz 22: acil sipariş bildirimi — AYNI transaction'da (sipariş kaydıyla
+        # atomik). Yalnız URGENT ise.
+        if OrderPriority(order.priority) == OrderPriority.URGENT:
+            await _notify_urgent_order(db, order)
         await db.commit()
     except Exception:
         await db.rollback()
@@ -321,7 +348,12 @@ async def change_priority(
             "(teslim edilmis veya iptal edilmis siparisler kilitlidir)."
         )
 
+    was_urgent = OrderPriority(order.priority) == OrderPriority.URGENT
     order.priority = priority
+    # Faz 22: yalnız NORMAL→URGENT geçişinde bildirim (zaten acil olanı tekrar
+    # "acil" yapmak yeni bildirim üretmez).
+    if not was_urgent and priority == OrderPriority.URGENT:
+        await _notify_urgent_order(db, order)
     await db.commit()
     return await _get_order_scoped(db, current_user, order.id)
 

@@ -403,3 +403,13 @@ Yeni bir mimari karar gerektiğinde buraya yeni bir ADR eklenir, numaralandırma
 **Decision:** Sıralama, alfabetik/enum sırasına **güvenmeyen** açık bir ifadeye dayanır: `CASE WHEN priority = 'urgent' THEN 0 ELSE 1 END` (SQLAlchemy `case()`), ardından `created_at ASC` (aynı öncelik içinde FIFO). `order_service.list_orders` ve `list_my_deliveries` bu ortak `_PRIORITY_SORT_KEY` ifadesini kullanır.
 
 **Consequences:** Öncelik değerleri yeniden adlandırılsa veya araya yeni bir seviye girse bile, sıralama niyeti kodda açıkça görünür ve tek yerde (`_PRIORITY_SORT_KEY`) güncellenir. `created_at` yönü DESC'ten **ASC**'ye çevrildi (acil olmayanlarda da en eski sipariş önce — teslimat için mantıklı FIFO); bu değişiklik mevcut testlerde regresyon üretmedi (264/264). Ayrıntı: `docs/urgent-order-system.md`.
+
+---
+
+## ADR-038: WebSocket Kimlik Doğrulama — Kısa Ömürlü, Tek Kullanımlık Ticket Deseni
+
+**Context:** Faz 22'de panele gerçek zamanlı bildirim için WebSocket eklendi. Faz 15'te (ADR-030) JWT'yi tarayıcı JS'ine **hiç vermeme** kararı almıştık — token yalnız `httpOnly` cookie'de tutulur, tüm veri çağrıları BFF proxy'sinden geçer. Ancak native `WebSocket` API `httpOnly` cookie'leri güvenilir biçimde taşımaz ve özel header (Authorization) ekleyemez. WS'i doğrudan JWT ile bağlamak, token'ı JS'e sızdırmayı gerektirir ve ADR-030'u bozardı; BFF ise WS'i kolayca proxy'leyemez (WS handshake'i Next.js route handler'larından tünellemek pratik değil).
+
+**Decision:** Kısa ömürlü, tek kullanımlık **ticket** deseni. (1) Frontend, WS açmadan önce BFF üzerinden (mevcut `httpOnly` cookie ile doğrulanmış) `POST /ws-ticket` çağırır. (2) Backend, kullanıcı+firma+rol'e bağlı, **60 sn** TTL'li, **tek kullanımlık** opak bir bilet üretir ve Redis'e yazar. (3) Frontend bileti query param olarak WS URL'ine ekler. (4) WS handler bileti **GETDEL** ile atomik doğrular ve **tüketir** (ikinci kullanım başarısız); geçersiz/tüketilmiş/süresi dolmuş bilet `4401` ile reddedilir. Gerçek JWT asla tarayıcıya gitmez.
+
+**Consequences:** ADR-030'un (BFF/httpOnly) prensibi WebSocket dünyasına taşınmış olur. Bilet kısa ömürlü ve tek kullanımlık olduğundan, query string'de görünse/loglansa/çalınsa bile değeri neredeyse sıfırdır (60 sn içinde ve yalnız bir kez kullanılabilir). Redis bu fazda ilk kez gerçek bir amaçla (health-check dışında) kullanılır; bilet deposu ve pub/sub aynı Redis'tir. Tarayıcının WS kök adresi `NEXT_PUBLIC_WS_URL` (public env) ile verilir çünkü `BACKEND_URL` sunucu-özeldir. `core/redis.py` istemcisine `socket_connect_timeout` eklendi (Redis outage'ında istekler 49 sn takılmasın); `socket_timeout` bilerek verilmedi — uzun-ömürlü pub/sub aboneliğini koparırdı. Ayrıntı: `docs/notification-system.md`.

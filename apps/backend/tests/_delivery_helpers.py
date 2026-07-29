@@ -55,8 +55,9 @@ async def create_operator(client, admin_headers, slug, unique):
     return auth_headers(login.json()["access_token"])
 
 
-async def create_order_ready(client, admin_headers, unique, quantity=1):
-    """Ürün+stok+müşteri+sipariş oluşturur, NEW durumunda order döner."""
+async def create_order_ready(client, admin_headers, unique, quantity=1, priority="normal"):
+    """Ürün+stok+müşteri+sipariş oluşturur, NEW durumunda order döner.
+    `priority` ("normal"/"urgent") sipariş oluşturulurken geçilir (Faz 22)."""
     customer = (
         await client.post(
             "/customers", headers=admin_headers, json={"full_name": "M", "phone": _unique_phone(), "address": "A"}
@@ -76,7 +77,11 @@ async def create_order_ready(client, admin_headers, unique, quantity=1):
         await client.post(
             "/orders",
             headers=admin_headers,
-            json={"customer_id": customer["id"], "items": [{"product_id": product["id"], "quantity": quantity}]},
+            json={
+                "customer_id": customer["id"],
+                "items": [{"product_id": product["id"], "quantity": quantity}],
+                "priority": priority,
+            },
         )
     ).json()
     return order

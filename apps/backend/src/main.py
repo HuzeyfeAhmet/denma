@@ -9,9 +9,11 @@ from src.api.dashboard import router as dashboard_router
 from src.api.employees import router as employees_router
 from src.api.finance import router as finance_router
 from src.api.health import router as health_router
+from src.api.notifications import router as notifications_router
 from src.api.orders import router as orders_router
 from src.api.products import router as products_router
 from src.api.users import router as users_router
+from src.api.ws import router as ws_router
 from src.core.config import get_settings
 from src.core.exceptions import register_exception_handlers
 from src.core.logging import configure_logging
@@ -36,3 +38,5 @@ app.include_router(orders_router)
 app.include_router(dashboard_router)
 app.include_router(finance_router)
 app.include_router(daily_reports_router)
+app.include_router(notifications_router)
+app.include_router(ws_router)

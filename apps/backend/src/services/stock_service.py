@@ -7,10 +7,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.exceptions import ConflictError, NotFoundError
+from src.core.roles import RoleName
 from src.core.tenant import apply_tenant_scope
 from src.models.product import Product
 from src.models.stock_movement import StockMovement
 from src.models.user import User
+from src.services import notification_service
 
 _INSUFFICIENT_STOCK_MESSAGE = "Yetersiz stok: mevcut stoktan fazla cikis yapilamaz."
 
@@ -99,7 +101,7 @@ async def record_stock_movement(
     kendi transaction'ini kapatan surum). `apply_stock_movement`'i cagirir ve
     commit eder — manuel giris/cikis endpoint'i (Faz 13) bunu kullanir."""
     try:
-        _, movement = await apply_stock_movement(
+        product, movement = await apply_stock_movement(
             db,
             product_id,
             movement_type,
@@ -109,6 +111,26 @@ async def record_stock_movement(
             reference_id=reference_id,
             note=note,
         )
+        # Faz 22: düşük stok bildirimi. SADECE eşik bu işlemle YENİ geçildiyse
+        # (previous > eşik >= new) — böylece eşiğin altındayken yapılan her
+        # ek çıkış tekrar tekrar bildirim spam'i üretmez. Aynı transaction'da.
+        if (
+            movement.new_quantity <= product.min_stock_level
+            and movement.previous_quantity > product.min_stock_level
+        ):
+            await notification_service.create_notification(
+                db,
+                company_id=current_user.company_id,
+                notification_type="low_stock",
+                title="Düşük stok",
+                message=(
+                    f"'{product.name}' stoğu eşiğin altına düştü "
+                    f"({movement.new_quantity} ≤ {product.min_stock_level})."
+                ),
+                recipient_role=RoleName.FIRMA_ADMINI.value,
+                reference_type="product",
+                reference_id=product.id,
+            )
         await db.commit()
     except Exception:
         await db.rollback()

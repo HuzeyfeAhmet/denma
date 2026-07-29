@@ -3,6 +3,7 @@ from src.models.company import Company
 from src.models.customer import Customer
 from src.models.daily_report import DailyReport
 from src.models.finance_entry import FinanceEntry
+from src.models.notification import Notification
 from src.models.order import Order
 from src.models.order_item import OrderItem
 from src.models.product import Product
@@ -17,6 +18,7 @@ __all__ = [
     "Customer",
     "DailyReport",
     "FinanceEntry",
+    "Notification",
     "Order",
     "OrderItem",
     "Product",

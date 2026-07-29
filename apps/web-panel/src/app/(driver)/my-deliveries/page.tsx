@@ -6,6 +6,8 @@ import { useCallback, useEffect, useState } from "react";
 import type { DeliveryOrder } from "@su-tup-bayii/shared-types";
 
 import { DeliveryCard } from "@/components/DeliveryCard";
+import { NotificationBell } from "@/components/NotificationBell";
+import { useNotificationsContext } from "@/components/NotificationsProvider";
 
 export default function MyDeliveriesPage() {
   const router = useRouter();
@@ -37,6 +39,11 @@ export default function MyDeliveriesPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Faz 22: yeni bir acil sipariş bildirimi gelince teslimat listesini otomatik
+  // tazele (tam sayfa yenileme yerine sadece ilgili veriyi yeniden çek).
+  const { onOrderUrgent } = useNotificationsContext();
+  useEffect(() => onOrderUrgent(() => void load()), [onOrderUrgent, load]);
 
   const markDelivered = useCallback(
     async (orderId: string) => {
@@ -73,12 +80,15 @@ export default function MyDeliveriesPage() {
     <div className="mx-auto flex min-h-screen max-w-md flex-col">
       <header className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3">
         <h1 className="text-lg font-bold text-slate-900">Bugünkü İşlerim</h1>
-        <button
-          onClick={onLogout}
-          className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 active:bg-slate-100"
-        >
-          Çıkış
-        </button>
+        <div className="flex items-center gap-2">
+          <NotificationBell />
+          <button
+            onClick={onLogout}
+            className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 active:bg-slate-100"
+          >
+            Çıkış
+          </button>
+        </div>
       </header>
 
       <main className="flex-1 space-y-3 p-4">

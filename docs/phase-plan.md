@@ -838,27 +838,38 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 ---
 
-## FAZ 22 — Yönetim Paneli Frontend Temeli
+## FAZ 22 — Bildirim Sistemi
 
-**Durum:** ⬜ Başlanmadı
+**Durum:** ✅ Tamamlandı
+
+**Not — başlık çözümü:** Bu taslakta Faz 22 önceden "Yönetim Paneli Frontend Temeli" idi; ancak o çekirdek (Next.js iskeleti/auth/BFF/login) zaten Faz 15'te, domain sayfaları Faz 19.5'te teslim edilmişti. Faz 22 master prompt'u fazı **kanonik olarak "Bildirim Sistemi — iç bildirimler, event altyapısı"** olarak tanımladı ve "eski taslağınla çelişiyorsa bu prompt esas alınır" dedi. Bu yüzden başlık/kapsam buna göre güncellendi (Faz 19.5'te işaretlenen isim-uyumsuzluğu AÇIK KARAR'ı böylece kapandı).
 
 **Kapsam:**
-- Next.js (veya Faz 2'de kesinleşen framework) proje iskeleti, layout, auth entegrasyonu (login ekranı, token saklama)
-- Rol bazlı sayfa erişimi
+- Genişletilebilir event altyapısı: `core/events.py` — Redis pub/sub event bus (`publish_event`/`subscribe_events`)
+- `Notification` modeli (kullanıcı/rol XOR hedefleme) + migration
+- `notification_service` (oluştur/listele/okundu, hedef+tenant kapsamı)
+- İki somut entegrasyon: acil sipariş (Faz 14/21) + düşük stok eşiği (Faz 13)
+- REST: `GET /notifications`, `/unread-count`, `PATCH /{id}/read`
+- WebSocket katmanı: `/ws/notifications` + kısa ömürlü **WS ticket** deseni (ADR-038)
+- Frontend: zil/rozet, canlı WS, toast, açık sayfa auto-refresh
 
 **Kapsam Dışı:**
-- Domain-spesifik ekranlar (CRM, sipariş vb. detay ekranları)
+- E-posta/SMS/push (mobil native) — proje tanımında yok
+- Her olay türü için entegrasyon (event bus genişletilebilir; bu fazda yalnız iki olay)
+- AI'a özel event türleri (Faz 23+)
 
 **Kabul Kriterleri:**
-- [ ] Login akışı uçtan uca çalışıyor
-- [ ] Rol bazlı sayfa erişimi doğrulandı
-- [ ] İlgili testler yazıldı ve geçiyor
+- [x] Event bus (Redis pub/sub) çalışıyor — canlı akışta abone→yayın→teslim kanıtlandı
+- [x] `Notification` modeli, kullanıcı/rol XOR (servis validasyonu + DB CheckConstraint)
+- [x] Acil sipariş + düşük stok event'leri uçtan uca bildirim üretiyor (spam koruması dahil)
+- [x] WS ticket deseni güvenli: JWT tarayıcıya gitmiyor, ticket tek kullanımlık + 60sn TTL (test edildi, handshake accept/reject kanıtlandı)
+- [x] Frontend zil/rozet/toast; `npm run build` tip hatasız (21 route)
+- [x] Bölüm 10'daki altı test dosyası gerçek PostgreSQL+Redis'e karşı geçiyor (14 test)
+- [x] Faz 13/14/21 regresyon yok — tam suite **278/278**
+- [x] `docs/notification-system.md` + ADR-038 yazıldı; Faz 23'e devir notu net
+- [x] E-posta/SMS/push ve AI'a özel event YAZILMADI (Faz 23+'a bırakıldı)
 
-**Not (Faz 21'den taşındı — Bölüm 5):** Faz 21 acil siparişler için yalnızca **görsel** uyarı (nabız/renk) ekledi; gerçek zamanlı bildirim (yeni acil sipariş geldiğinde ses/push/WebSocket ile canlı güncelleme) o fazda **yapılmadı** ve mevcut sayfa yenileme/polling'e (Faz 16 AÇIK KARAR) bırakıldı. Master prompt'lar bu fazı **"Bildirim Sistemi"** olarak adlandırıyor; gerçek bir bildirim altyapısı kurulursa Faz 21'deki görsel uyarı da o sisteme bağlanmalı (bkz. `docs/urgent-order-system.md` "Faz 22'ye not").
-
-**AÇIK KARAR (isim uyumsuzluğu):** Bu taslak plandaki Faz 22 başlığı "Yönetim Paneli Frontend Temeli"dir, ancak o çekirdek (Next.js iskeleti/auth/BFF/login) zaten Faz 15'te, domain sayfaları Faz 19.5'te teslim edildi (bkz. Faz 19.5 notu). Master prompt akışı ise Faz 22'yi "Bildirim Sistemi" olarak ele alıyor. Bu numaralandırma/başlık çelişkisi, Faz 22'nin gerçek master prompt'u geldiğinde sessizce değil açıkça karara bağlanacak — burada bir AÇIK KARAR olarak işaretlendi.
-
-**Bağımlılıklar:** Faz 7, Faz 2
+**Bağımlılıklar:** Faz 13, Faz 14, Faz 21, Faz 15 (BFF/httpOnly — ADR-030/038)
 
 ---
 
@@ -872,6 +883,8 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 **Kapsam Dışı:**
 - Deterministic state machine (Faz 25), LLM fallback (Faz 26)
+
+**Not (Faz 22'den — Bölüm 11.4):** AI telefon sisteminin ileride üreteceği olaylar (örn. "yeni çağrı geldi") Faz 22'de kurulan aynı `publish_event()` / `Notification` altyapısını kullanabilir; Faz 22'de AI'a özel **hiçbir şey** kurulmadı, yalnız genişletilebilir bir temel atıldı (bkz. `docs/notification-system.md` "Genişletilebilirlik").
 
 **Kabul Kriterleri:**
 - [ ] SIP trunk üzerinden test araması karşılanıyor

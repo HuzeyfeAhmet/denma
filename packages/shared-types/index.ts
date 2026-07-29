@@ -261,6 +261,31 @@ export interface CashBalance {
   as_of_date: string | null;
 }
 
+/** GET /notifications ogesi (Faz 22). */
+export interface Notification {
+  id: UUID;
+  notification_type: string; // "order_urgent" | "low_stock" | ...
+  title: string;
+  message: string;
+  reference_type: string | null;
+  reference_id: UUID | null;
+  is_read: boolean;
+  created_at: ISODateTime;
+}
+
+/** WS bildirim canli mesaji (WebSocket payload'i, Faz 22). Notification'in
+ * hafif bir alt kumesi + hedef alanlari (sunucu tarafinda filtre icin). */
+export interface NotificationWsPayload {
+  id: UUID;
+  recipient_user_id: UUID | null;
+  recipient_role: RoleName | null;
+  notification_type: string;
+  title: string;
+  message: string;
+  reference_type: string | null;
+  reference_id: UUID | null;
+}
+
 /** GET /reports/daily ogesi (Faz 18). */
 export interface DailyReportStockItem {
   product_id: UUID;

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Customer, Order, OrderStatus } from "@su-tup-bayii/shared-types";
 
 import { NewOrderModal } from "@/components/NewOrderModal";
+import { useNotificationsContext } from "@/components/NotificationsProvider";
 import { OrderCard } from "@/components/OrderCard";
 import {
   ACTIVE_STATUSES,
@@ -58,6 +59,10 @@ export default function OrdersPage() {
   useEffect(() => {
     fetchOrders();
   }, [fetchOrders]);
+
+  // Faz 22: yeni acil sipariş bildirimi gelince panoyu otomatik tazele (canlı).
+  const { onOrderUrgent } = useNotificationsContext();
+  useEffect(() => onOrderUrgent(() => void fetchOrders()), [onOrderUrgent, fetchOrders]);
 
   useEffect(() => {
     (async () => {
