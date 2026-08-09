@@ -6,7 +6,10 @@
 
 FROM python:3.12-slim AS builder
 
-COPY --from=ghcr.io/astral-sh/uv:0.11-python3.12-bookworm-slim /usr/local/bin/uv /usr/local/bin/uv
+# Faz 15.5 checkpoint: onceki `0.11-python3.12-bookworm-slim` etiketi ghcr'de
+# yok (astral kombine python etiketlerini tam surumle yayinliyor, minor'la degil).
+# Lock uv 0.12 ile uretildiginden en guncel uv ile uyumlu rolling etiket kullanilir.
+COPY --from=ghcr.io/astral-sh/uv:python3.12-bookworm-slim /usr/local/bin/uv /usr/local/bin/uv
 
 WORKDIR /app
 

@@ -1,8 +1,13 @@
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { expect, request, test } from "@playwright/test";
 
 const BACKEND = "http://127.0.0.1:8000";
-const SCREENSHOT_DIR =
-  "C:\\Users\\huzey\\AppData\\Local\\Temp\\claude\\C--Users-huzey-claude\\71b32f7e-85e6-4ae5-81a1-2b212785e19c\\scratchpad";
+// Faz 20.5 checkpoint bulgusu: onceki sabit Windows yolu (C:\Users\...) Linux/CI'da
+// yoktu. Platformdan bagimsiz gecici dizin kullanilir; Playwright ust dizinleri
+// screenshot yazarken otomatik olusturur.
+const SCREENSHOT_DIR = join(tmpdir(), "faz15-e2e");
 
 type Seed = {
   slug: string;
@@ -105,7 +110,7 @@ test("login yanlis kimlikle reddedilir, dogru kimlikle /orders'a gecer", async (
     page.locator('[data-testid="order-card"][data-priority="urgent"]'),
   ).toHaveCount(1);
 
-  await page.screenshot({ path: `${SCREENSHOT_DIR}\\faz15-orders-board.png`, fullPage: true });
+  await page.screenshot({ path: join(SCREENSHOT_DIR, "faz15-orders-board.png"), fullPage: true });
 });
 
 test("filtre + durum degisimi (NEW -> CONFIRMED) allowed_next_statuses'tan", async ({ page }) => {
@@ -139,7 +144,7 @@ test("filtre + durum degisimi (NEW -> CONFIRMED) allowed_next_statuses'tan", asy
   await expect(page.getByTestId("status-btn-confirmed")).toHaveCount(0);
 
   await page.screenshot({
-    path: `${SCREENSHOT_DIR}\\faz15-order-detail.png`,
+    path: join(SCREENSHOT_DIR, "faz15-order-detail.png"),
     fullPage: true,
   });
 });

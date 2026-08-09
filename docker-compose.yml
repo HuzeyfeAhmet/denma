@@ -76,6 +76,15 @@ services:
       context: .
       dockerfile: docker/backend/Dockerfile
     environment:
+      # Faz 15.5 checkpoint bulgusu: container icindeki backend, postgres/redis'e
+      # SERVIS ADI ve DAHILI port uzerinden baglanmali. config.py varsayilanlari
+      # (localhost:5433 / localhost:6380) yalniz HOST'ta calisirken dogru; .env'deki
+      # POSTGRES_PORT/REDIS_PORT ise HOST yayin portlaridir (${POSTGRES_PORT}:5432).
+      # Bu enjeksiyon olmadan health check container icinde database/redis: error verir.
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
       # Backend, Asterisk'e container ağı üzerinden (servis adı) bağlanır.
       ARI_BASE_URL: http://asterisk:8088
       ARI_USER: ${ARI_USER}

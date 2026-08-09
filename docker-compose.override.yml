@@ -7,6 +7,8 @@ services:
       - ./apps/backend/src:/app/src
     command: ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
 
-  web-panel:
-    volumes:
-      - ./apps/web-panel/src:/app
+  # Faz 15.5/20.5 checkpoint bulgusu: onceki `./apps/web-panel/src:/app` mount'u
+  # Faz 3 placeholder (_temp_server.js) icindi ve gercek Next.js imajinin /app
+  # icerigini (node_modules + .next) ezip container'i kiriyordu. Gercek panelde
+  # dev icin ayri bir `next dev` mount'u gerekir; bu checkpoint uretim imajini
+  # (next start) dogrular, bu yuzden hatali dev mount'u kaldirildi.

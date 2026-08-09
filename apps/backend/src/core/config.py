@@ -6,12 +6,26 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # Kok dizindeki .env dosyasi kullanilir: docker-compose ve tum servisler (backend, web-panel,
 # postgres, redis) ayni .env'i paylasir (bkz. Faz 3, docs/docker-setup.md). Backend'e ozel bir
 # apps/backend/.env kullanmak, ayni degerlerin iki yerde tutulmasina yol acardi.
-_ROOT_ENV_FILE = Path(__file__).resolve().parents[4] / ".env"
+#
+# Faz 15.5 checkpoint bulgusu: onceki sabit `parents[4]` indeksi yalniz host kaynak
+# yerlesiminde (apps/backend/src/core/config.py) dogruydu. Docker imajinda kod
+# /app/src/core/config.py'ye kopyalandigindan parents[4] IndexError firlatiyor ve
+# backend import anında cokuyordu. Ustte .env aranarak her iki yerlesim de desteklenir;
+# Docker'da .env dosyasi yoktur (degerler compose'dan env olarak enjekte edilir) -> None.
+def _find_root_env_file() -> str | None:
+    for parent in Path(__file__).resolve().parents:
+        candidate = parent / ".env"
+        if candidate.exists():
+            return str(candidate)
+    return None
+
+
+_ROOT_ENV_FILE = _find_root_env_file()
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=str(_ROOT_ENV_FILE) if _ROOT_ENV_FILE.exists() else None,
+        env_file=_ROOT_ENV_FILE,
         env_file_encoding="utf-8",
         extra="ignore",
     )

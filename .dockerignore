@@ -1,0 +1,17 @@
+# Faz 15.5 checkpoint: build context'i temiz tutar (web-panel Next.js imaji repo
+# kokunu context alir). node_modules/.next/.venv gibi uretilen artefaktlar imaj
+# icinde yeniden uretilir; context'e alinmalari hem yavaslatir hem de host'a ozel
+# (mimari/stale) dosyalari sizdirir.
+**/node_modules
+**/.next
+**/.venv
+**/__pycache__
+**/*.pyc
+.git
+.gitignore
+**/.pytest_cache
+**/.ruff_cache
+# Secret'lar imaja girmez (degerler compose'dan env olarak enjekte edilir).
+.env
+.env.*
+!.env.example
