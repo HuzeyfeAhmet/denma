@@ -106,6 +106,15 @@ services:
     build:
       context: .
       dockerfile: docker/web-panel/Dockerfile
+    environment:
+      # Faz 15.5/20.5 checkpoint bulgusu: web-panel bir BFF'tir (bkz. ADR-030) —
+      # tarayici yalniz Next.js sunucusuyla konusur, o da backend'e SUNUCU-SUNUCU
+      # baglanir. Bu adres container aginda servis adiyla verilmeli; ayarlanmazsa
+      # config.ts varsayilani 127.0.0.1:8000 container'in kendisini gosterir.
+      BACKEND_URL: http://backend:8000
+      # HTTP (dev) uzerinde httpOnly session cookie'leri yazilabilsin diye Secure
+      # kapatilir; prod (HTTPS) icin true olmali.
+      COOKIE_SECURE: "false"
     ports:
       - "${WEB_PANEL_PORT}:3000"
     depends_on:

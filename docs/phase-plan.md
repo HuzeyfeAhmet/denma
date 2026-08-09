@@ -579,6 +579,7 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 2. `docker-compose.yml` (backend) — container içi `POSTGRES_HOST/PORT` ve `REDIS_HOST/PORT` enjekte edilmiyordu; `config.py` varsayilanları (localhost) container içinde hatalıydı → servis adı + dahili port eklendi. (Bu olmadan health `database/redis: error`.)
 3. `apps/backend/src/core/config.py` — `.env` yolu sabit `parents[4]` indeksi container yerleşiminde (`/app/src/...`) `IndexError` → backend import'ta çöküyordu → yukarı doğru `.env` arayan sağlam yardımcı.
 4. `docker/web-panel/Dockerfile` — silinmiş placeholder `_temp_server.js`'i COPY ediyordu (Faz 16'da güncellenmemiş) → gerçek Next.js çok-aşamalı build; `.dockerignore` eklendi; `docker-compose.override.yml`'deki imajı ezen web-panel volume mount'u kaldırıldı.
+5. `docker/nginx/nginx.conf` + `docker-compose.yml` (web-panel) — nginx tüm `/api/*`'i backend'e yönlendirip Next.js **BFF**'ini (ADR-030) gölgeliyordu: `:8080` üzerinden login httpOnly session cookie'si yazamıyor, veri katmanı (`/api/backend/*`) çalışmıyordu; ayrıca web-panel container'ında `BACKEND_URL` yoktu (varsayılan `127.0.0.1:8000` container'ın kendisi). Düzeltildi: nginx yalnız `/api/health`'i backend'e, gerisini web-panel'e; web-panel'e `BACKEND_URL=http://backend:8000` + `COOKIE_SECURE=false`. Doğrulama: `:8080/api/auth/login` → `Set-Cookie sb_access/refresh/role` (gövdede token yok), `:8080/api/backend/companies/me` cookie ile 200.
 
 **Bağımlılıklar:** Faz 1–15'in tamamı
 
