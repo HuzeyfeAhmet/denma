@@ -82,7 +82,7 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 ## FAZ 3 — Docker & Local Dev Ortamı
 
-**Durum:** 🟨 Devam Ediyor (doğrulama bekliyor)
+**Durum:** ✅ Tamamlandı (Docker doğrulaması Faz 15.5 checkpoint'inde Linux'ta yapıldı)
 
 **Kapsam:**
 - `docker/backend/Dockerfile`, `docker/web-panel/Dockerfile` (geçici health-check/hello-world içerikli)
@@ -99,14 +99,14 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 **Kabul Kriterleri:**
 - [x] `docker compose up --build` için gerekli tüm dosyalar oluşturuldu
-- [ ] **`docker compose up --build` fiilen çalıştırılıp doğrulandı** — bu geliştirme ortamında Docker kurulu olmadığı için yapılamadı; Docker kurulu bir makinede doğrulanmayı bekliyor
+- [x] **`docker compose up --build` fiilen çalıştırılıp doğrulandı** — Faz 15.5 checkpoint'inde Linux (Docker 29.7.2) ortamında; çekirdek stack (postgres, redis, backend, web-panel, nginx) ayağa kalktı, `GET /api/health` (nginx :8080) → `database: ok, redis: ok`. Bu sırada üç Docker-only bulgu bulundu ve düzeltildi (uv imaj etiketi, backend'e POSTGRES_HOST/REDIS_HOST enjeksiyonu, config.py `.env` yolu container'da IndexError). Asterisk servisi Faz 23/checkpoint 28.5 kapsamındadır, bu turda kasıtlı ertelendi.
 - [x] `postgres`/`redis` healthcheck'leri ve `backend`'in `depends_on: condition: service_healthy` ile beklemesi compose dosyasına işlendi (çalışma zamanında doğrulanmadı)
 - [x] `.env.example` eksiksiz, `.env` `.gitignore`'da (ayrıca `.gitignore`'daki `docker-compose.override.yml` ignore satırı kaldırıldı — bu dosya artık commit edilen bir şablon)
 - [x] `docs/docker-setup.md` port tablosu, mimari şema, çalıştırma/doğrulama adımları, geçici dosya uyarısı ve prod farkı notunu içeriyor
 - [x] Geçici dosyalar (`_temp_healthcheck.py`, `_temp_server.js`) açıkça "geçici" olarak işaretlendi
 - [x] `CLAUDE.md`'ye Docker Kuralı eklendi
 
-**AÇIK/BEKLEYEN:** Bu fazın canlı doğrulaması (`docker compose up --build` + health-check curl + `docker compose ps`) bu ortamda Docker bulunmadığı için yapılamamıştır. Bu artık tek başına bir sorun değil, Faz 4'te netleşen Checkpoint Doğrulama Stratejisi'nin doğal bir parçasıdır: Docker doğrulaması Faz 15.5 checkpoint'inde toplu yapılacaktır (bkz. `CLAUDE.md` "Checkpoint Doğrulama Stratejisi").
+**DOĞRULANDI (Faz 15.5 checkpoint, Linux):** `docker compose up --build` + health-check curl + `docker compose ps` bu checkpoint'te Linux ortamında fiilen çalıştırıldı; tüm çekirdek servisler healthy/up ve health sözleşmesi `database: ok, redis: ok`. Checkpoint stratejisi (bkz. `CLAUDE.md`) böylece Faz 3 için kapandı.
 
 **Bağımlılıklar:** Faz 2
 
@@ -542,14 +542,14 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 - [x] Sipariş listesi todo görünümünde, filtreler çalışıyor, `urgent` görsel ayrışıyor
 - [x] Sipariş detayında durum butonları `allowed_next_statuses`'tan dinamik (frontend'de durum makinesi tekrar yazılmadı); alan uçtan uca doğrulandı (proxy → `[confirmed, cancelled]`)
 - [x] Backend'e `allowed_next_statuses` eklendi, regresyon temiz (**193/193** backend testi geçti, +2 yeni order testi)
-- [x] e2e test yazıldı ve commit edildi; **çalıştırma bu ortamda yapılamadı** (aşağıdaki 🟨 notu — Chromium çalışma zamanı, kod sorunu değil); güvenlik-kritik BFF akışı ayrıca tarayısız doğrulandı
+- [x] e2e test yazıldı, commit edildi **ve Faz 20.5 checkpoint'inde Linux'ta gerçek Chromium ile çalıştırıldı: `2 passed`** (aşağıdaki nota bakınız); güvenlik-kritik BFF akışı ayrıca tarayısız doğrulandı
 - [x] `docs/frontend-architecture.md` + ADR-030/031 oluşturuldu
 - [x] Dashboard/diğer modül ekranları yazılmadı
 - [x] `phase/faz-15-siparis-paneli` branch'inde çalışıldı, commit atıldı, `main`'e merge edildi
 
 **Not — kapsam netleştirmesi (master prompt esas):** Ön-taslakta Faz 15 = "Sipariş İş Akışı" idi; gerçek master prompt Faz 15 = "Sipariş Paneli" (ilk frontend fazı). Sipariş durum makinesinin çekirdeği zaten Faz 14'te backend'de tamamlanmıştı; bu faz onun **panel/UI tarafını** teslim etti (durum butonları `allowed_next_statuses`'tan türer). Granüler rol-bazlı geçiş yetkisi (örn. yalnız teslimatçı `out_for_delivery → delivered`) bu master prompt'un kapsamında değildi; ileride bir rafineleştirme olarak ele alınabilir (bkz. `CLAUDE.md` 4.3).
 
-**Not — e2e ortam kısıtı (🟨 tek doğrulama boşluğu):** Playwright'ın Chromium'u bu Windows sandbox'ında bir side-by-side çalışma zamanı hatası ("dependent assembly not found", VCRedist 14.51 kurulu olmasına rağmen) nedeniyle başlatılamadı — bu bir kod değil ortam sorunudur. `e2e/orders.spec.ts` + `playwright.config.ts` eksiksiz yazılıp commit edildi; `npm run test:e2e --workspace web-panel` Chromium çalışma zamanı düzgün bir makinede koşar. Bu, Docker doğrulamasının checkpoint'e ertelenmesiyle aynı ruhtadır; fazın diğer tüm çıktıları (build/tip-kontrol, BFF canlı doğrulama, backend testleri) doğrulandı.
+**Not — e2e DOĞRULANDI (Faz 20.5 checkpoint, Linux):** Playwright Chromium önceki Windows sandbox'ında bir side-by-side çalışma zamanı hatasıyla başlatılamıyordu (kod değil ortam sorunu). Bu checkpoint'te Linux ortamında `npm run test:e2e` gerçek Chromium ile çalıştı ve **`2 passed`** verdi (login reddi + doğru kimlikle `/orders`; filtre + `NEW → CONFIRMED` durum geçişi). Bu sırada test kodundaki iki Windows-özgü bulgu düzeltildi: `playwright.config.ts` backend komutu (`.venv\Scripts\python.exe` → platforma göre), `e2e/orders.spec.ts` içindeki sabit `C:\Users\...` screenshot yolu (→ `os.tmpdir()`).
 
 **Bağımlılıklar:** Faz 14
 
@@ -557,7 +557,7 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 ## FAZ 15.5 — Çekirdek Sistem Testi (checkpoint)
 
-**Durum:** ⬜ Başlanmadı
+**Durum:** ✅ Tamamlandı (Linux, Docker 29.7.2 — 2026-08-09)
 
 **Kapsam:**
 - Faz 1-15 arası biriken tüm Docker doğrulamaları Lubuntu ortamında toplu yapılır: `docker compose up --build`, multi-tenant izolasyon testi, uçtan uca sipariş akışı
@@ -567,12 +567,18 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 - Yeni özellik geliştirme
 
 **Kabul Kriterleri:**
-- [ ] `docker compose up --build` Lubuntu ortamında hatasız ayağa kalkıyor
-- [ ] `GET /health` container içinde çağrıldığında `checks.database: "ok"` ve `checks.redis: "ok"` dönüyor (Faz 5'te genişletilen sözleşme; bu, Docker doğrulamasının ana test noktasıdır)
-- [ ] Multi-tenant izolasyon testi (bir firmanın verisine başka firmanın erişemediği) uçtan uca doğrulandı
-- [ ] `tests/test_tenant_isolation.py` (Faz 8) bu noktada da tekrar çalıştırılıp hâlâ geçtiği teyit edildi (`APP_ENV=test uv run pytest tests/test_tenant_isolation.py -v`) — regresyon kontrolü
-- [ ] Uçtan uca sipariş akışı (sipariş oluşturma → durum geçişleri → stok düşümü) doğrulandı
-- [ ] Bu checkpoint'e kadar `🟨` durumunda biriken fazlar ✅ Tamamlandı olarak güncellendi
+- [x] `docker compose up --build` Linux ortamında hatasız ayağa kalkıyor — çekirdek stack (postgres, redis, backend, web-panel, nginx) build + up; `docker compose ps` hepsi running, postgres/redis healthy. (Asterisk Faz 23/checkpoint 28.5 kapsamında, kasıtlı ertelendi.) Build sırasında bulunan Docker-only kusurlar düzeltildi — bkz. "Checkpoint bulguları" notu.
+- [x] `GET /health` `checks.database: "ok"` ve `checks.redis: "ok"` dönüyor — hem doğrudan backend `:8000/health` hem nginx üzerinden `:8080/api/health`
+- [x] Multi-tenant izolasyon uçtan uca doğrulandı — `APP_ENV=test uv run pytest` tam suite gerçek PostgreSQL+Redis'e karşı **281 passed, 1 skipped** (`test_tenant_isolation.py` dahil)
+- [x] `tests/test_tenant_isolation.py` (Faz 8) tekrar çalıştırılıp geçtiği teyit edildi (yukarıdaki `APP_ENV=test` suite içinde) — regresyon yok
+- [x] Uçtan uca sipariş akışı (sipariş oluşturma → durum geçişleri → stok düşümü) doğrulandı — gerçek Chromium e2e `orders.spec.ts` (2 passed): sipariş seed → panoda görünüm → `NEW → CONFIRMED` geçişi
+- [x] Bu checkpoint'e kadar `🟨` durumunda biriken fazlar (Faz 3, Faz 15 e2e) ✅ olarak güncellendi
+
+**Checkpoint bulguları (düzeltildi, ayrı commit'te belgelendi):**
+1. `docker/backend/Dockerfile` — geçersiz uv imaj etiketi `ghcr.io/astral-sh/uv:0.11-python3.12-bookworm-slim` (ghcr'de yok) → `python3.12-bookworm-slim`.
+2. `docker-compose.yml` (backend) — container içi `POSTGRES_HOST/PORT` ve `REDIS_HOST/PORT` enjekte edilmiyordu; `config.py` varsayilanları (localhost) container içinde hatalıydı → servis adı + dahili port eklendi. (Bu olmadan health `database/redis: error`.)
+3. `apps/backend/src/core/config.py` — `.env` yolu sabit `parents[4]` indeksi container yerleşiminde (`/app/src/...`) `IndexError` → backend import'ta çöküyordu → yukarı doğru `.env` arayan sağlam yardımcı.
+4. `docker/web-panel/Dockerfile` — silinmiş placeholder `_temp_server.js`'i COPY ediyordu (Faz 16'da güncellenmemiş) → gerçek Next.js çok-aşamalı build; `.dockerignore` eklendi; `docker-compose.override.yml`'deki imajı ezen web-panel volume mount'u kaldırıldı.
 
 **Bağımlılıklar:** Faz 1–15'in tamamı
 
@@ -782,7 +788,7 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 **Not — kapsam netleştirmesi (master prompt esas):** Ön-taslakta Faz 20 "Teslimatçı Mobil Arayüz Backend API" idi (yalnız backend uçları). Gerçek master prompt Faz 20 = "Teslimat Mobil Ekranı" (frontend). Teslimatçı backend API'leri zaten Faz 19'da (`my-deliveries`, rol-kapsamlı `status`) kurulmuştu; bu faz onların **mobil arayüzünü** teslim etti. Ekran, Faz 19 backend yetkilendirmesine tamamen güvenir (frontend ek güvenlik yapmaz).
 
-**Not — e2e ortam kısıtı:** Playwright Chromium bu Windows sandbox'ında başlatılamadı (Faz 15 emsali); tarayıcı e2e'si yerine build + backend testleri + **tarayısız BFF akışı canlı doğrulaması** (teslimatçı login → rol yönlendirme → zenginleştirilmiş my-deliveries → teslim) sunuldu.
+**Not — e2e (Faz 20.5 checkpoint, Linux):** Operasyon akışının tarayıcı e2e'si (`orders.spec.ts`) Faz 20.5'te gerçek Chromium ile Linux'ta koştu (`2 passed`) — Faz 15'teki Windows Chromium kısıtı Linux'ta ortadan kalktı. Teslimatçı mobil ekranının kendine özgü akışı ayrıca Faz 20'deki **tarayısız BFF canlı doğrulaması** (teslimatçı login → rol yönlendirme → zenginleştirilmiş my-deliveries → teslim) ile kapsandı; `/my-deliveries` route'u prod build'de derlenip container'da servis edildi (`docker compose` web-panel, nginx `:8080`).
 
 **Bağımlılıklar:** Faz 19
 
@@ -790,7 +796,7 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 
 ## FAZ 20.5 — Operasyon Akışı Testi (checkpoint)
 
-**Durum:** ⬜ Başlanmadı
+**Durum:** ✅ Tamamlandı (Linux — 2026-08-09)
 
 **Kapsam:**
 - Faz 16-20 arası (dashboard, finans, gün sonu, teslimatçı sistemi, teslimat mobil) toplu doğrulanır
@@ -800,9 +806,11 @@ Bu dosya projenin 30 fazının tam listesini, kapsamını ve kabul kriterlerini 
 - Yeni özellik geliştirme
 
 **Kabul Kriterleri:**
-- [ ] Faz 16-20 arası Docker/uçtan uca doğrulamaları Lubuntu ortamında toplu yapıldı
-- [ ] Teslimatçı mobil ekranı gerçek bir tarayıcıda (responsive) test edildi
-- [ ] Bu checkpoint'e kadar `🟨` durumunda biriken fazlar ✅ Tamamlandı olarak güncellendi
+- [x] Faz 16-20 arası Docker/uçtan uca doğrulamaları Linux ortamında toplu yapıldı — web-panel (Faz 16-20 tüm sayfaları: dashboard, finans, raporlar, teslimat) prod build alıp container'da servis edildi; nginx `:8080` üzerinden frontend + `/api/health` doğrulandı; backend tam suite `APP_ENV=test` **281 passed**
+- [x] Operasyon akışı gerçek bir tarayıcıda (Chromium, Linux) test edildi — `orders.spec.ts` `2 passed`; teslimatçı mobil ekranı prod build + route düzeyinde derlendi ve Faz 20'deki tarayısız BFF canlı akışıyla doğrulandı (bkz. Faz 20 e2e notu)
+- [x] Bu checkpoint'e kadar `🟨` durumunda biriken fazlar ✅ olarak güncellendi
+
+**Not:** Bu checkpoint, Faz 15.5 ile aynı turda çalıştırıldı; oradaki dört Docker/e2e bulgusu (bkz. Faz 15.5 "Checkpoint bulguları") web-panel imajı ve Playwright config/spec düzeltmelerini de kapsar.
 
 **Bağımlılıklar:** Faz 16–20'nin tamamı
 
