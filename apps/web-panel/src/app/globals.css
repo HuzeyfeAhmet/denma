@@ -2,10 +2,228 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Apple-design temeli (WWDC "Designing Fluid Interfaces" + "Details of UI
+ * Typography" ilkeleri, web'e uyarlanmis). Dis font/ag bagimliligi YOK — sistem
+ * fontu Apple'in kendi onerisidir (optik boyutlandirma + tracking tablolari
+ * hazir gelir). Bu katman: adaptif token'lar, optik tipografi, translucent
+ * materyaller, spring-benzeri easing, press feedback ve reduced-motion.
+ */
+
 :root {
   color-scheme: light;
+
+  /* Zemin & yuzeyler — Apple'in "grouped" acik estetigi: cool-gri sayfa,
+     beyaz yukseltilmis kartlar. */
+  --canvas: 240 20% 98.5%;
+  --surface: 0 0% 100%;
+  --surface-2: 240 20% 97%;
+
+  /* Metin — #1d1d1f benzeri, ikincil/ucuncul kademeler. */
+  --text: 240 6% 10%;
+  --text-secondary: 240 4% 42%;
+  --text-tertiary: 240 4% 58%;
+
+  /* Hairline sinirlar — donuk 1px degil, isik yakalayan ince cizgi. */
+  --hairline: 240 9% 90%;
+  --hairline-strong: 240 8% 84%;
+
+  /* Marka aksani + CANLI cok-renkli palet (vibrant light yonu). Tek renk
+     yerine kategori/tile bazli renk kodlama; gradyan aksanlar. */
+  --brand: 243 75% 59%;
+  --brand-strong: 245 58% 51%;
+  --brand-tint: 243 100% 97%;
+  --violet: 262 83% 63%;
+  --pink: 330 81% 60%;
+  --cyan: 189 94% 43%;
+  --amber: 38 92% 50%;
+  --emerald: 160 84% 39%;
+  --grad-brand: linear-gradient(135deg, hsl(243 84% 62%), hsl(276 82% 62%));
+  --grad-warm: linear-gradient(135deg, hsl(330 82% 60%), hsl(24 95% 58%));
+  --grad-cool: linear-gradient(135deg, hsl(199 92% 56%), hsl(243 84% 62%));
+
+  /* Durum renkleri (StatusBadge ile ayni semantik). */
+  --danger: 0 72% 51%;
+
+  /* Radii — Apple'in yumusak, tutarli kose dili. */
+  --r-sm: 0.5rem;
+  --r-md: 0.75rem;
+  --r-lg: 1rem;
+  --r-xl: 1.25rem;
+  --r-2xl: 1.5rem;
+
+  /* Katmanli golgeler — buyuk yuzey = daha derin golge (§12). */
+  --shadow-sm: 0 1px 2px hsl(240 30% 12% / 0.05), 0 1px 3px hsl(240 30% 12% / 0.06);
+  --shadow-md: 0 4px 12px -2px hsl(240 30% 12% / 0.08), 0 2px 6px -2px hsl(240 30% 12% / 0.06);
+  --shadow-lg: 0 12px 32px -8px hsl(240 30% 12% / 0.14), 0 6px 14px -6px hsl(240 30% 12% / 0.08);
+  --shadow-xl: 0 24px 60px -12px hsl(240 30% 12% / 0.22), 0 10px 24px -10px hsl(240 30% 12% / 0.12);
+
+  /* Spring-benzeri easing — kritik sonumlu his (asiri firlama yok). Momentum
+     gerektiren jestler icin ayri bir hafif-firlamali egri. */
+  --ease-out: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-spring: cubic-bezier(0.34, 1.28, 0.4, 1);
+  --dur-fast: 140ms;
+  --dur: 260ms;
+  --dur-slow: 420ms;
 }
 
-body {
-  @apply bg-slate-50 text-slate-800 antialiased;
+@layer base {
+  * {
+    border-color: hsl(var(--hairline));
+  }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background-color: hsl(var(--canvas));
+    color: hsl(var(--text));
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Optik tipografi (§15): tracking BOYUTA gore degisir — buyuk baslik negatif,
+     govde ~0. Leading boyutla ters. Hiyerarsi agirlik+boyut+leading olarak. */
+  h1, .t-display {
+    font-size: clamp(1.6rem, 1.1rem + 1.6vw, 2.15rem);
+    line-height: 1.08;
+    letter-spacing: -0.021em;
+    font-weight: 680;
+  }
+  h2, .t-title {
+    font-size: clamp(1.15rem, 1rem + 0.6vw, 1.4rem);
+    line-height: 1.18;
+    letter-spacing: -0.014em;
+    font-weight: 640;
+  }
+  h3, .t-heading {
+    line-height: 1.25;
+    letter-spacing: -0.008em;
+    font-weight: 620;
+  }
+  /* Kucuk etiketler legibility icin HAFIF POZITIF tracking. */
+  .t-caption {
+    letter-spacing: 0.006em;
+  }
+
+  ::selection {
+    background: hsl(var(--brand) / 0.18);
+  }
+
+  /* Odak: fare tiklamasinda halka yok, klavyede net erisilebilir halka. */
+  :focus-visible {
+    outline: 2px solid hsl(var(--brand) / 0.55);
+    outline-offset: 2px;
+  }
+
+  /* Kaydirma cubugu — ince, non-intrusive. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--hairline-strong)) transparent;
+  }
+  *::-webkit-scrollbar { width: 10px; height: 10px; }
+  *::-webkit-scrollbar-thumb {
+    background: hsl(var(--text-tertiary) / 0.32);
+    border: 3px solid transparent;
+    background-clip: content-box;
+    border-radius: 999px;
+  }
+  *::-webkit-scrollbar-thumb:hover { background: hsl(var(--text-tertiary) / 0.5); background-clip: content-box; }
+}
+
+@layer components {
+  /* Translucent chrome (§12): icerik altindan kayar, opak serit degil. */
+  .material-bar {
+    background: hsl(var(--surface) / 0.72);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+  }
+  .material-panel {
+    background: hsl(var(--surface) / 0.82);
+    backdrop-filter: saturate(180%) blur(24px);
+    -webkit-backdrop-filter: saturate(180%) blur(24px);
+  }
+  /* Parlak ust kenar = materyale carpan isik. */
+  .hairline-top { box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.6); }
+
+  /* Ambient zemin — cok hafif, yavas donmez; auth/bos alanlara derinlik. */
+  .ambient {
+    background:
+      radial-gradient(60rem 60rem at 15% -10%, hsl(var(--brand) / 0.07), transparent 60%),
+      radial-gradient(50rem 50rem at 100% 0%, hsl(265 80% 60% / 0.06), transparent 55%),
+      radial-gradient(40rem 40rem at 50% 120%, hsl(200 80% 60% / 0.05), transparent 60%),
+      hsl(var(--canvas));
+  }
+
+  /* Press feedback (§1): pointer-DOWN'da aninda, kucuk olcek. transform +
+     opacity compositor-dostu (§11). */
+  .press {
+    transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur) var(--ease-out),
+      background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out),
+      opacity var(--dur-fast) var(--ease-out);
+    touch-action: manipulation;
+  }
+  .press:active { transform: scale(0.97); }
+
+  /* Hover-lift kartlar — yukselir + golge derinlesir (spring hissi). */
+  .lift {
+    transition: transform var(--dur) var(--ease-spring), box-shadow var(--dur) var(--ease-out);
+    will-change: transform;
+  }
+  .lift:hover { transform: translateY(-2px); }
+}
+
+@layer utilities {
+  /* Giris animasyonlari — YALNIZ transform+opacity (compositor-dostu, §11).
+     `filter: blur` animasyonu her karede pahali repaint uretir; kaldirildi. */
+  @keyframes appear {
+    from { opacity: 0; transform: scale(0.98) translateY(6px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes scrim-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes sheet-in {
+    from { opacity: 0; transform: translateY(14px) scale(0.975); }
+    to { opacity: 1; transform: none; }
+  }
+
+  .animate-appear { animation: appear var(--dur) var(--ease-out) both; }
+  .animate-rise { animation: rise var(--dur) var(--ease-out) both; }
+  .animate-scrim { animation: scrim-in var(--dur) var(--ease-out) both; }
+  .animate-sheet { animation: sheet-in var(--dur) var(--ease-spring) both; }
+}
+
+/* Erisilebilirlik (§14) — reduced-motion: vestibuler hareket yerine kisa
+   cross-fade; overshoot/blur dusurulur. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 120ms !important;
+    scroll-behavior: auto !important;
+  }
+  .press:active { transform: none; }
+  .lift:hover { transform: none; }
+  .animate-appear, .animate-sheet { animation: scrim-in var(--dur-fast) ease both; }
+}
+
+/* reduced-transparency: materyaller donuklasir/opaklasir, blur kalkar. */
+@media (prefers-reduced-transparency: reduce) {
+  .material-bar, .material-panel {
+    background: hsl(var(--surface));
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .ambient { background: hsl(var(--canvas)); }
+}
+
+/* prefers-contrast: more — sinirlar netlesir. */
+@media (prefers-contrast: more) {
+  :root { --hairline: 240 8% 74%; --hairline-strong: 240 10% 62%; }
 }

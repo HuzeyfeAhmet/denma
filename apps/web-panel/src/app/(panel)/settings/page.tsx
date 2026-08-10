@@ -99,7 +99,7 @@ export default function SettingsPage() {
     return (
       <div className="space-y-5">
         <PageHeader title="Ayarlar" />
-        <p className="text-sm text-slate-500">Yükleniyor…</p>
+        <p className="text-sm text-[hsl(var(--text-secondary))]">Yükleniyor…</p>
       </div>
     );
   }
@@ -127,7 +127,7 @@ export default function SettingsPage() {
 
       {/* Firma bilgileri */}
       <Card>
-        <h2 className="mb-3 text-sm font-semibold text-slate-700">Firma Bilgileri</h2>
+        <h2 className="mb-3 text-sm font-semibold text-[hsl(var(--text))]">Firma Bilgileri</h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <TextField
             label="Firma Adı"
@@ -135,12 +135,12 @@ export default function SettingsPage() {
             onChange={(e) => setName(e.target.value)}
             required
           />
-          <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
+          <label className="flex flex-col gap-1 text-xs font-medium text-[hsl(var(--text-secondary))]">
             Slug (değiştirilemez)
             <input
               value={company?.slug ?? ""}
               disabled
-              className="w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-400 outline-none"
+              className="w-full cursor-not-allowed rounded-lg border border-[hsl(var(--hairline))] bg-[hsl(var(--surface-2))] px-3 py-2 text-sm text-[hsl(var(--text-tertiary))] outline-none"
             />
           </label>
         </div>
@@ -148,23 +148,23 @@ export default function SettingsPage() {
 
       {/* Çalışma saatleri */}
       <Card>
-        <h2 className="mb-3 text-sm font-semibold text-slate-700">Çalışma Saatleri</h2>
+        <h2 className="mb-3 text-sm font-semibold text-[hsl(var(--text))]">Çalışma Saatleri</h2>
         <WorkingHoursEditor value={workingHours} onChange={setWorkingHours} />
       </Card>
 
       {/* AI ayarları (placeholder) */}
       <Card>
-        <h2 className="mb-2 text-sm font-semibold text-slate-700">AI Asistanı Ayarları</h2>
+        <h2 className="mb-2 text-sm font-semibold text-[hsl(var(--text))]">AI Asistanı Ayarları</h2>
         <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
           Bu ayarlar henüz işlevsel değildir — Faz 26&apos;da aktifleşecektir.
         </p>
         <div className="flex flex-col gap-3">
-          <label className="flex items-center gap-2 text-sm text-slate-700">
+          <label className="flex items-center gap-2 text-sm text-[hsl(var(--text))]">
             <input
               type="checkbox"
               checked={aiEnabled}
               onChange={(e) => setAiEnabled(e.target.checked)}
-              className="h-4 w-4 rounded border-slate-300"
+              className="h-4 w-4 rounded border-[hsl(var(--hairline-strong))]"
             />
             AI asistanı etkin
           </label>

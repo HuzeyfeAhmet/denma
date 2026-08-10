@@ -103,18 +103,18 @@ export default function ReportsPage() {
       </Card>
 
       {loading ? (
-        <p className="text-sm text-slate-500">Yükleniyor…</p>
+        <p className="text-sm text-[hsl(var(--text-secondary))]">Yükleniyor…</p>
       ) : reports.length === 0 ? (
         <EmptyState text="Henüz gün sonu raporu yok. “Bugünü Kapat” ile ilk raporu oluşturun." />
       ) : (
-        <section className="rounded-xl border border-slate-200 bg-white shadow-card">
-          <div className="border-b border-slate-100 px-4 py-3">
-            <h2 className="text-sm font-semibold text-slate-700">Geçmiş Raporlar</h2>
+        <section className="rounded-xl border border-[hsl(var(--hairline))] bg-white shadow-sm">
+          <div className="border-b border-[hsl(var(--hairline))] px-4 py-3">
+            <h2 className="text-sm font-semibold text-[hsl(var(--text))]">Geçmiş Raporlar</h2>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-slate-100 text-left text-xs text-slate-400">
+                <tr className="bg-[hsl(var(--surface-2))] uppercase tracking-wide border-b border-[hsl(var(--hairline))] text-left text-xs text-[hsl(var(--text-tertiary))]">
                   <th className="px-4 py-2 font-medium">Tarih</th>
                   <th className="px-4 py-2 text-right font-medium">Toplam Sipariş</th>
                   <th className="px-4 py-2 text-right font-medium">Teslim</th>
@@ -123,26 +123,26 @@ export default function ReportsPage() {
                   <th className="px-4 py-2 text-right font-medium">Net</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[hsl(var(--hairline))]">
                 {reports.map((report) => (
                   <tr
                     key={report.id}
                     onClick={() => setSelected(report)}
-                    className="cursor-pointer transition hover:bg-slate-50"
+                    className="cursor-pointer transition hover:bg-[hsl(var(--surface-2))]"
                   >
-                    <td className="px-4 py-2.5 font-medium text-slate-800">
+                    <td className="px-4 py-2.5 font-medium text-[hsl(var(--text))]">
                       {report.report_date}
                     </td>
-                    <td className="px-4 py-2.5 text-right text-slate-600">
+                    <td className="px-4 py-2.5 text-right text-[hsl(var(--text-secondary))]">
                       {report.total_order_count}
                     </td>
-                    <td className="px-4 py-2.5 text-right text-slate-600">
+                    <td className="px-4 py-2.5 text-right text-[hsl(var(--text-secondary))]">
                       {report.delivered_order_count}
                     </td>
-                    <td className="px-4 py-2.5 text-right text-slate-600">
+                    <td className="px-4 py-2.5 text-right text-[hsl(var(--text-secondary))]">
                       {report.cancelled_order_count}
                     </td>
-                    <td className="px-4 py-2.5 text-right text-slate-700">
+                    <td className="px-4 py-2.5 text-right text-[hsl(var(--text))]">
                       {formatTRY(report.total_sales)}
                     </td>
                     <td className="px-4 py-2.5 text-right font-medium text-brand-700">

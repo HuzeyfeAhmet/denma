@@ -129,7 +129,7 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
     }
   }
 
-  if (loading) return <p className="text-sm text-slate-500">Yükleniyor…</p>;
+  if (loading) return <p className="text-sm text-[hsl(var(--text-secondary))]">Yükleniyor…</p>;
   if (!order)
     return (
       <div className="space-y-3">
@@ -163,10 +163,10 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
       )}
 
       {/* Durum guncelleme — butonlar backend'in allowed_next_statuses'undan gelir */}
-      <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-card">
-        <h2 className="mb-3 text-sm font-semibold text-slate-700">Durum Güncelle</h2>
+      <section className="rounded-xl border border-[hsl(var(--hairline))] bg-white p-4 shadow-sm">
+        <h2 className="mb-3 text-sm font-semibold text-[hsl(var(--text))]">Durum Güncelle</h2>
         {order.allowed_next_statuses.length === 0 ? (
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-[hsl(var(--text-secondary))]">
             Bu sipariş {STATUS_LABELS[order.status].toLocaleLowerCase("tr")} durumunda ve
             sonlanmıştır — başka bir duruma geçilemez.
           </p>
@@ -194,11 +194,11 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
 
       {/* Oncelik (Faz 21) — sipariş sonrası acil/normal degistirme. Terminal
           durumlarda (delivered/cancelled) kilitli; kontrol gizlenir. */}
-      <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-card">
+      <section className="rounded-xl border border-[hsl(var(--hairline))] bg-white p-4 shadow-sm">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-semibold text-slate-700">Öncelik</h2>
-            <p className="mt-0.5 text-sm text-slate-500">
+            <h2 className="text-sm font-semibold text-[hsl(var(--text))]">Öncelik</h2>
+            <p className="mt-0.5 text-sm text-[hsl(var(--text-secondary))]">
               {order.priority === "urgent"
                 ? "Bu sipariş ACİL olarak işaretli."
                 : "Normal öncelikli."}
@@ -212,7 +212,7 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
               className={
                 "shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium transition disabled:opacity-50 " +
                 (order.priority === "urgent"
-                  ? "border border-slate-300 text-slate-700 hover:bg-slate-50"
+                  ? "border border-[hsl(var(--hairline-strong))] text-[hsl(var(--text))] hover:bg-[hsl(var(--surface-2))]"
                   : "bg-red-600 text-white hover:bg-red-700")
               }
             >
@@ -224,21 +224,21 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
 
       {/* Musteri + teslimat */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-card">
-          <h2 className="mb-2 text-sm font-semibold text-slate-700">Müşteri</h2>
-          <p className="text-sm font-medium text-slate-800">{customer?.full_name ?? "—"}</p>
-          <p className="text-sm text-slate-500">{customer?.phone ?? ""}</p>
+        <div className="rounded-xl border border-[hsl(var(--hairline))] bg-white p-4 shadow-sm">
+          <h2 className="mb-2 text-sm font-semibold text-[hsl(var(--text))]">Müşteri</h2>
+          <p className="text-sm font-medium text-[hsl(var(--text))]">{customer?.full_name ?? "—"}</p>
+          <p className="text-sm text-[hsl(var(--text-secondary))]">{customer?.phone ?? ""}</p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-card">
-          <h2 className="mb-2 text-sm font-semibold text-slate-700">Teslimat</h2>
-          <p className="text-sm text-slate-700">{order.delivery_address}</p>
-          {order.note && <p className="mt-2 text-sm text-slate-500">Not: {order.note}</p>}
+        <div className="rounded-xl border border-[hsl(var(--hairline))] bg-white p-4 shadow-sm">
+          <h2 className="mb-2 text-sm font-semibold text-[hsl(var(--text))]">Teslimat</h2>
+          <p className="text-sm text-[hsl(var(--text))]">{order.delivery_address}</p>
+          {order.note && <p className="mt-2 text-sm text-[hsl(var(--text-secondary))]">Not: {order.note}</p>}
 
           {/* Teslimatçı ata (Faz 19.5) — yalnız order.manage izni olan roller görür;
               izin yoksa teslimatçı listesi boş kalır ve bölüm gizlenir. */}
-          <div className="mt-3 border-t border-slate-100 pt-3">
-            <p className="text-xs text-slate-400">Teslimatçı</p>
-            <p className="text-sm font-medium text-slate-800">
+          <div className="mt-3 border-t border-[hsl(var(--hairline))] pt-3">
+            <p className="text-xs text-[hsl(var(--text-tertiary))]">Teslimatçı</p>
+            <p className="text-sm font-medium text-[hsl(var(--text))]">
               {order.deliverer_id
                 ? deliverers.find((d) => d.id === order.deliverer_id)?.full_name ??
                   "Atanmış"
@@ -250,7 +250,7 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
                   value={selectedDeliverer}
                   onChange={(e) => setSelectedDeliverer(e.target.value)}
                   data-testid="deliverer-select"
-                  className="flex-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm text-slate-800 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+                  className="flex-1 rounded-lg border border-[hsl(var(--hairline-strong))] px-2.5 py-1.5 text-sm text-[hsl(var(--text))] outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
                 >
                   <option value="">Teslimatçı seç…</option>
                   {deliverers.map((d) => (
@@ -273,13 +273,13 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
       </section>
 
       {/* Kalemler */}
-      <section className="rounded-xl border border-slate-200 bg-white shadow-card">
-        <h2 className="border-b border-slate-100 px-4 py-3 text-sm font-semibold text-slate-700">
+      <section className="rounded-xl border border-[hsl(var(--hairline))] bg-white shadow-sm">
+        <h2 className="border-b border-[hsl(var(--hairline))] px-4 py-3 text-sm font-semibold text-[hsl(var(--text))]">
           Kalemler
         </h2>
         <table className="w-full text-sm">
           <thead>
-            <tr className="text-left text-xs text-slate-400">
+            <tr className="bg-[hsl(var(--surface-2))] uppercase tracking-wide text-left text-xs text-[hsl(var(--text-tertiary))]">
               <th className="px-4 py-2 font-medium">Ürün</th>
               <th className="px-4 py-2 text-right font-medium">Adet</th>
               <th className="px-4 py-2 text-right font-medium">Birim Fiyat</th>
@@ -288,26 +288,26 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
           </thead>
           <tbody>
             {order.items.map((item) => (
-              <tr key={item.id} className="border-t border-slate-100">
-                <td className="px-4 py-2 text-slate-800">
+              <tr key={item.id} className="border-t border-[hsl(var(--hairline))]">
+                <td className="px-4 py-2 text-[hsl(var(--text))]">
                   {products[item.product_id] ?? item.product_id}
                 </td>
-                <td className="px-4 py-2 text-right text-slate-700">{item.quantity}</td>
-                <td className="px-4 py-2 text-right text-slate-700">
+                <td className="px-4 py-2 text-right text-[hsl(var(--text))]">{item.quantity}</td>
+                <td className="px-4 py-2 text-right text-[hsl(var(--text))]">
                   {formatCurrency(item.unit_price_snapshot)}
                 </td>
-                <td className="px-4 py-2 text-right font-medium text-slate-900">
+                <td className="px-4 py-2 text-right font-medium text-[hsl(var(--text))]">
                   {formatCurrency(item.line_total)}
                 </td>
               </tr>
             ))}
           </tbody>
           <tfoot>
-            <tr className="border-t border-slate-200">
-              <td colSpan={3} className="px-4 py-2 text-right text-sm font-semibold text-slate-600">
+            <tr className="border-t border-[hsl(var(--hairline))]">
+              <td colSpan={3} className="px-4 py-2 text-right text-sm font-semibold text-[hsl(var(--text-secondary))]">
                 Toplam
               </td>
-              <td className="px-4 py-2 text-right text-sm font-bold text-slate-900">
+              <td className="px-4 py-2 text-right text-sm font-bold text-[hsl(var(--text))]">
                 {formatCurrency(total)}
               </td>
             </tr>
@@ -315,7 +315,7 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
         </table>
       </section>
 
-      <p className="text-xs text-slate-400">
+      <p className="text-xs text-[hsl(var(--text-tertiary))]">
         Oluşturulma: {formatDateTime(order.created_at)}
         {order.delivered_at && ` · Teslim: ${formatDateTime(order.delivered_at)}`}
         {order.cancelled_at && ` · İptal: ${formatDateTime(order.cancelled_at)}`}

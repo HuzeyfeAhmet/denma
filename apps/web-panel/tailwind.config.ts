@@ -43,7 +43,21 @@ const config: Config = {
         },
       },
       boxShadow: {
-        card: "0 1px 2px 0 rgb(0 0 0 / 0.04), 0 1px 3px 0 rgb(0 0 0 / 0.08)",
+        // Apple-design katmanli golgeler (globals.css token'lari). Buyuk yuzey =
+        // daha derin golge. `card` geriye donuk uyumluluk icin korunur.
+        card: "var(--shadow-sm)",
+        sm: "var(--shadow-sm)",
+        md: "var(--shadow-md)",
+        lg: "var(--shadow-lg)",
+        xl: "var(--shadow-xl)",
+      },
+      borderRadius: {
+        xl: "var(--r-xl)",
+        "2xl": "var(--r-2xl)",
+      },
+      transitionTimingFunction: {
+        "apple": "cubic-bezier(0.32, 0.72, 0, 1)",
+        "apple-spring": "cubic-bezier(0.34, 1.28, 0.4, 1)",
       },
     },
   },

@@ -87,7 +87,7 @@ export function FinanceEntryModal({
   return (
     <Modal open={open} onClose={handleClose} title="Gelir / Gider Ekle">
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-        <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
+        <label className="flex flex-col gap-1 text-xs font-medium text-[hsl(var(--text-secondary))]">
           Tür
           <div className="flex gap-2">
             <button
@@ -96,7 +96,7 @@ export function FinanceEntryModal({
               className={`flex-1 rounded-lg border px-3 py-2 text-sm font-semibold transition ${
                 entryType === "income"
                   ? "border-emerald-500 bg-emerald-50 text-emerald-700"
-                  : "border-slate-300 text-slate-600 hover:bg-slate-50"
+                  : "border-[hsl(var(--hairline-strong))] text-[hsl(var(--text-secondary))] hover:bg-[hsl(var(--surface-2))]"
               }`}
             >
               Gelir
@@ -107,7 +107,7 @@ export function FinanceEntryModal({
               className={`flex-1 rounded-lg border px-3 py-2 text-sm font-semibold transition ${
                 entryType === "expense"
                   ? "border-red-500 bg-red-50 text-red-700"
-                  : "border-slate-300 text-slate-600 hover:bg-slate-50"
+                  : "border-[hsl(var(--hairline-strong))] text-[hsl(var(--text-secondary))] hover:bg-[hsl(var(--surface-2))]"
               }`}
             >
               Gider

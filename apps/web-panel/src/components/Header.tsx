@@ -37,12 +37,13 @@ export function Header() {
   }
 
   return (
-    <header className="flex h-16 items-center justify-between border-b border-slate-200 bg-white px-5">
+    // Sticky solid beyaz bar (hiz: backdrop-filter yok), hairline alt sinir.
+    <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-[hsl(var(--hairline))] bg-white/95 px-5">
       <div className="min-w-0">
         {company && (
-          <p className="truncate text-sm font-semibold text-slate-800">{company.name}</p>
+          <p className="truncate text-sm font-semibold text-[hsl(var(--text))]">{company.name}</p>
         )}
-        <p className="truncate text-xs text-slate-500">
+        <p className="t-caption truncate text-xs text-[hsl(var(--text-secondary))]">
           {user ? user.full_name : "Yükleniyor…"}
         </p>
       </div>
@@ -51,13 +52,13 @@ export function Header() {
         <NotificationBell />
         <Link
           href="/change-password"
-          className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+          className="press rounded-xl border border-[hsl(var(--hairline-strong))] bg-white/60 px-3 py-1.5 text-sm font-medium text-[hsl(var(--text-secondary))] hover:bg-white hover:text-[hsl(var(--text))]"
         >
           Şifre Değiştir
         </Link>
         <button
           onClick={onLogout}
-          className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+          className="press rounded-xl border border-[hsl(var(--hairline-strong))] bg-white/60 px-3 py-1.5 text-sm font-medium text-[hsl(var(--text-secondary))] hover:bg-white hover:text-[hsl(var(--text))]"
         >
           Çıkış Yap
         </button>

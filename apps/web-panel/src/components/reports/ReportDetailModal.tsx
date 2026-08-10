@@ -6,9 +6,9 @@ import { EmptyState, formatTRY, Modal } from "@/components/ui";
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg bg-slate-50 px-3 py-2">
-      <p className="text-xs text-slate-400">{label}</p>
-      <p className="mt-0.5 text-sm font-semibold text-slate-800">{value}</p>
+    <div className="rounded-lg bg-[hsl(var(--surface-2))] px-3 py-2">
+      <p className="text-xs text-[hsl(var(--text-tertiary))]">{label}</p>
+      <p className="mt-0.5 text-sm font-semibold text-[hsl(var(--text))]">{value}</p>
     </div>
   );
 }
@@ -30,7 +30,7 @@ export function ReportDetailModal({
         <div className="flex flex-col gap-5">
           {/* Sayımlar */}
           <div>
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[hsl(var(--text-tertiary))]">
               Sipariş Sayımları
             </h3>
             <div className="grid grid-cols-3 gap-2">
@@ -42,7 +42,7 @@ export function ReportDetailModal({
 
           {/* Finans */}
           <div>
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[hsl(var(--text-tertiary))]">
               Finans
             </h3>
             <div className="grid grid-cols-2 gap-2">
@@ -55,25 +55,25 @@ export function ReportDetailModal({
 
           {/* Kalan stok */}
           <div>
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[hsl(var(--text-tertiary))]">
               Kalan Stok
             </h3>
             {report.remaining_stock_snapshot.length === 0 ? (
               <EmptyState text="Stok anlık görüntüsü yok." />
             ) : (
-              <div className="overflow-x-auto rounded-lg border border-slate-100">
+              <div className="overflow-x-auto rounded-lg border border-[hsl(var(--hairline))]">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-slate-100 text-left text-xs text-slate-400">
+                    <tr className="border-b border-[hsl(var(--hairline))] text-left text-xs text-[hsl(var(--text-tertiary))]">
                       <th className="px-3 py-2 font-medium">Ürün</th>
                       <th className="px-3 py-2 text-right font-medium">Adet</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-[hsl(var(--hairline))]">
                     {report.remaining_stock_snapshot.map((item) => (
                       <tr key={item.product_id}>
-                        <td className="px-3 py-2 text-slate-700">{item.product_name}</td>
-                        <td className="px-3 py-2 text-right text-slate-800">
+                        <td className="px-3 py-2 text-[hsl(var(--text))]">{item.product_name}</td>
+                        <td className="px-3 py-2 text-right text-[hsl(var(--text))]">
                           {item.stock_quantity}
                         </td>
                       </tr>

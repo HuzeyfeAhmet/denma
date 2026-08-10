@@ -15,6 +15,16 @@ import {
 
 type CustomerInfo = { name: string; phone: string };
 
+// Kolon başlığı renk-kodu (tailwind.config `status` renkleriyle ayni semantik).
+const STATUS_DOT: Record<OrderStatus, string> = {
+  new: "#64748b",
+  confirmed: "#2563eb",
+  preparing: "#d97706",
+  out_for_delivery: "#7c3aed",
+  delivered: "#16a34a",
+  cancelled: "#dc2626",
+};
+
 export default function OrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [customers, setCustomers] = useState<Record<string, CustomerInfo>>({});
@@ -111,18 +121,18 @@ export default function OrdersPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold text-slate-900">Siparişler</h1>
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="t-display text-[hsl(var(--text))]">Siparişler</h1>
         <div className="flex items-center gap-2">
           <button
             onClick={fetchOrders}
-            className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+            className="press rounded-xl border border-[hsl(var(--hairline-strong))] bg-white px-3.5 py-2 text-sm font-medium text-[hsl(var(--text-secondary))] hover:text-[hsl(var(--text))]"
           >
             Yenile
           </button>
           <button
             onClick={() => setNewOrderOpen(true)}
-            className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-brand-700"
+            className="press rounded-xl bg-gradient-to-br from-[hsl(var(--brand))] to-[hsl(var(--violet))] px-3.5 py-2 text-sm font-semibold text-white shadow-[0_6px_18px_-6px_hsl(255_85%_58%/0.6)] hover:brightness-[1.06]"
           >
             + Yeni Sipariş
           </button>
@@ -136,8 +146,8 @@ export default function OrdersPage() {
       />
 
       {/* Filtreler */}
-      <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-card sm:grid-cols-2 lg:grid-cols-5">
-        <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
+      <div className="grid grid-cols-1 gap-3 rounded-2xl border border-[hsl(var(--hairline))] bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-5">
+        <label className="flex flex-col gap-1 text-xs font-medium text-[hsl(var(--text-secondary))]">
           Müşteri (ad/telefon)
           <input
             type="text"
@@ -145,17 +155,17 @@ export default function OrdersPage() {
             onChange={(e) => setCustomerQuery(e.target.value)}
             placeholder="Ara…"
             data-testid="filter-customer"
-            className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm text-slate-800 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+            className="rounded-lg border border-[hsl(var(--hairline-strong))] px-2.5 py-1.5 text-sm text-[hsl(var(--text))] outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
           />
         </label>
 
-        <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
+        <label className="flex flex-col gap-1 text-xs font-medium text-[hsl(var(--text-secondary))]">
           Durum
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as "" | OrderStatus)}
             data-testid="filter-status"
-            className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm text-slate-800 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+            className="rounded-lg border border-[hsl(var(--hairline-strong))] px-2.5 py-1.5 text-sm text-[hsl(var(--text))] outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
           >
             <option value="">Tüm durumlar</option>
             {[...ACTIVE_STATUSES, ...CLOSED_STATUSES].map((s) => (
@@ -166,13 +176,13 @@ export default function OrdersPage() {
           </select>
         </label>
 
-        <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
+        <label className="flex flex-col gap-1 text-xs font-medium text-[hsl(var(--text-secondary))]">
           Öncelik
           <select
             value={priority}
             onChange={(e) => setPriority(e.target.value as "" | "normal" | "urgent")}
             data-testid="filter-priority"
-            className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm text-slate-800 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+            className="rounded-lg border border-[hsl(var(--hairline-strong))] px-2.5 py-1.5 text-sm text-[hsl(var(--text))] outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
           >
             <option value="">Tümü</option>
             <option value="urgent">Acil</option>
@@ -180,32 +190,32 @@ export default function OrdersPage() {
           </select>
         </label>
 
-        <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
+        <label className="flex flex-col gap-1 text-xs font-medium text-[hsl(var(--text-secondary))]">
           Başlangıç
           <input
             type="date"
             value={createdFrom}
             onChange={(e) => setCreatedFrom(e.target.value)}
-            className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm text-slate-800 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+            className="rounded-lg border border-[hsl(var(--hairline-strong))] px-2.5 py-1.5 text-sm text-[hsl(var(--text))] outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
           />
         </label>
 
-        <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
+        <label className="flex flex-col gap-1 text-xs font-medium text-[hsl(var(--text-secondary))]">
           Bitiş
           <input
             type="date"
             value={createdTo}
             onChange={(e) => setCreatedTo(e.target.value)}
-            className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm text-slate-800 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+            className="rounded-lg border border-[hsl(var(--hairline-strong))] px-2.5 py-1.5 text-sm text-[hsl(var(--text))] outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
           />
         </label>
 
-        <label className="col-span-full flex items-center gap-2 text-sm text-slate-600">
+        <label className="col-span-full flex items-center gap-2 text-sm text-[hsl(var(--text-secondary))]">
           <input
             type="checkbox"
             checked={showClosed}
             onChange={(e) => setShowClosed(e.target.checked)}
-            className="h-4 w-4 rounded border-slate-300"
+            className="h-4 w-4 rounded border-[hsl(var(--hairline-strong))]"
           />
           Teslim edilen / iptal olanları da göster
         </label>
@@ -218,14 +228,20 @@ export default function OrdersPage() {
       )}
 
       {loading ? (
-        <p className="text-sm text-slate-500">Yükleniyor…</p>
+        <p className="text-sm text-[hsl(var(--text-tertiary))]">Yükleniyor…</p>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6">
           {columns.map((status) => (
             <section key={status} data-testid={`column-${status}`} className="flex flex-col gap-2">
-              <div className="flex items-center justify-between px-1">
-                <h2 className="text-sm font-semibold text-slate-700">{STATUS_LABELS[status]}</h2>
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">
+              <div className="flex items-center justify-between rounded-xl bg-white px-3 py-2 shadow-sm ring-1 ring-[hsl(var(--hairline))]">
+                <div className="flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: STATUS_DOT[status] }} />
+                  <h2 className="t-heading text-sm text-[hsl(var(--text))]">{STATUS_LABELS[status]}</h2>
+                </div>
+                <span
+                  className="rounded-full px-2 py-0.5 text-xs font-semibold"
+                  style={{ backgroundColor: STATUS_DOT[status] + "1f", color: STATUS_DOT[status] }}
+                >
                   {grouped[status]?.length ?? 0}
                 </span>
               </div>
@@ -234,7 +250,7 @@ export default function OrdersPage() {
                   <OrderCard key={order.id} order={order} customerLabel={customerLabel(order)} />
                 ))}
                 {(grouped[status]?.length ?? 0) === 0 && (
-                  <p className="rounded-lg border border-dashed border-slate-200 p-3 text-center text-xs text-slate-400">
+                  <p className="rounded-xl border border-dashed border-[hsl(var(--hairline-strong))] p-3 text-center text-xs text-[hsl(var(--text-tertiary))]">
                     Kayıt yok
                   </p>
                 )}

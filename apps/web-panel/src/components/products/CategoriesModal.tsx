@@ -84,13 +84,13 @@ export function CategoriesModal({ open, onClose, onChanged, categories }: Props)
         {categories.length === 0 ? (
           <EmptyState text="Henüz kategori yok." />
         ) : (
-          <ul className="divide-y divide-slate-100 rounded-lg border border-slate-100">
+          <ul className="divide-y divide-[hsl(var(--hairline))] rounded-lg border border-[hsl(var(--hairline))]">
             {categories.map((c) => (
               <li key={c.id} className="flex items-center justify-between px-3 py-2.5">
-                <span className="text-sm text-slate-800">
+                <span className="text-sm text-[hsl(var(--text))]">
                   {c.name}
                   {!c.is_active && (
-                    <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">
+                    <span className="ml-2 rounded-full bg-[hsl(var(--surface-2))] px-2 py-0.5 text-xs text-[hsl(var(--text-secondary))]">
                       pasif
                     </span>
                   )}

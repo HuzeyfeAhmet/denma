@@ -33,10 +33,10 @@ function SummaryCard({
         ? "text-red-600"
         : accent === "net"
           ? "text-brand-700"
-          : "text-slate-900";
+          : "text-[hsl(var(--text))]";
   return (
     <Card>
-      <p className="text-xs font-medium text-slate-400">{label}</p>
+      <p className="text-xs font-medium text-[hsl(var(--text-tertiary))]">{label}</p>
       <p className={`mt-1 text-xl font-semibold ${valueColor}`}>{value}</p>
     </Card>
   );
@@ -131,7 +131,7 @@ export default function FinancePage() {
       </Card>
 
       {loading && !summary ? (
-        <p className="text-sm text-slate-500">Yükleniyor…</p>
+        <p className="text-sm text-[hsl(var(--text-secondary))]">Yükleniyor…</p>
       ) : (
         <>
           {/* Özet kartları */}
@@ -161,13 +161,13 @@ export default function FinancePage() {
           <Card>
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs font-medium text-slate-400">Kasa Bakiyesi</p>
-                <p className="mt-1 text-2xl font-semibold text-slate-900">
+                <p className="text-xs font-medium text-[hsl(var(--text-tertiary))]">Kasa Bakiyesi</p>
+                <p className="mt-1 text-2xl font-semibold text-[hsl(var(--text))]">
                   {cashBalance ? formatTRY(cashBalance.balance) : "-"}
                 </p>
               </div>
               {cashBalance?.as_of_date && (
-                <span className="text-xs text-slate-400">
+                <span className="text-xs text-[hsl(var(--text-tertiary))]">
                   {cashBalance.as_of_date} itibarıyla
                 </span>
               )}
@@ -175,9 +175,9 @@ export default function FinancePage() {
           </Card>
 
           {/* Hareket listesi */}
-          <section className="rounded-xl border border-slate-200 bg-white shadow-card">
-            <div className="border-b border-slate-100 px-4 py-3">
-              <h2 className="text-sm font-semibold text-slate-700">Hareketler</h2>
+          <section className="rounded-xl border border-[hsl(var(--hairline))] bg-white shadow-sm">
+            <div className="border-b border-[hsl(var(--hairline))] px-4 py-3">
+              <h2 className="text-sm font-semibold text-[hsl(var(--text))]">Hareketler</h2>
             </div>
             {entries.length === 0 ? (
               <div className="p-4">
@@ -187,17 +187,17 @@ export default function FinancePage() {
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-slate-100 text-left text-xs text-slate-400">
+                    <tr className="bg-[hsl(var(--surface-2))] uppercase tracking-wide border-b border-[hsl(var(--hairline))] text-left text-xs text-[hsl(var(--text-tertiary))]">
                       <th className="px-4 py-2 font-medium">Tarih</th>
                       <th className="px-4 py-2 font-medium">Tür</th>
                       <th className="px-4 py-2 font-medium">Kategori</th>
                       <th className="px-4 py-2 text-right font-medium">Tutar</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-[hsl(var(--hairline))]">
                     {entries.map((entry) => (
                       <tr key={entry.id}>
-                        <td className="px-4 py-2.5 text-slate-600">{entry.entry_date}</td>
+                        <td className="px-4 py-2.5 text-[hsl(var(--text-secondary))]">{entry.entry_date}</td>
                         <td className="px-4 py-2.5">
                           <span
                             className={`rounded-full px-2 py-0.5 text-xs font-medium ${
@@ -209,10 +209,10 @@ export default function FinancePage() {
                             {entry.entry_type === "income" ? "Gelir" : "Gider"}
                           </span>
                         </td>
-                        <td className="px-4 py-2.5 text-slate-700">
+                        <td className="px-4 py-2.5 text-[hsl(var(--text))]">
                           {entry.category}
                           {entry.description && (
-                            <span className="ml-2 text-xs text-slate-400">{entry.description}</span>
+                            <span className="ml-2 text-xs text-[hsl(var(--text-tertiary))]">{entry.description}</span>
                           )}
                         </td>
                         <td

@@ -24,16 +24,16 @@ export function DeliveryCard({
       data-testid="delivery-card"
       data-order-id={order.id}
       className={
-        "rounded-2xl border p-4 shadow-card " +
+        "rounded-2xl border p-4 shadow-sm " +
         (done
-          ? "border-slate-200 bg-slate-100 opacity-60"
+          ? "border-[hsl(var(--hairline))] bg-[hsl(var(--surface-2))] opacity-60"
           : isUrgent
             ? "border-red-400 bg-white ring-2 ring-red-100"
-            : "border-slate-300 bg-white")
+            : "border-[hsl(var(--hairline-strong))] bg-white")
       }
     >
       <div className="flex items-start justify-between gap-2">
-        <h2 className="text-xl font-bold text-slate-900">{order.customer_name}</h2>
+        <h2 className="text-xl font-bold text-[hsl(var(--text))]">{order.customer_name}</h2>
         {isUrgent && !done && (
           // Faz 21: nabız animasyonlu görsel "alarm" (ses/push bildirim Faz 22).
           <span className="shrink-0 animate-pulse rounded-lg bg-red-600 px-2.5 py-1 text-sm font-bold text-white">
@@ -48,7 +48,7 @@ export function DeliveryCard({
       </div>
 
       {/* Adres — en büyük, en yüksek kontrast (sahada asıl okunan bilgi) */}
-      <p className="mt-2 text-lg font-semibold leading-snug text-slate-900">
+      <p className="mt-2 text-lg font-semibold leading-snug text-[hsl(var(--text))]">
         {order.delivery_address}
       </p>
 
@@ -65,7 +65,7 @@ export function DeliveryCard({
       {/* Kalem özeti */}
       <ul className="mt-3 space-y-1">
         {order.items.map((item, i) => (
-          <li key={i} className="flex justify-between text-base text-slate-700">
+          <li key={i} className="flex justify-between text-base text-[hsl(var(--text))]">
             <span>{item.product_name}</span>
             <span className="font-semibold">× {item.quantity}</span>
           </li>

@@ -24,20 +24,20 @@ export function OrderCard({
       data-testid="order-card"
       data-priority={order.priority}
       className={
-        "block rounded-xl border bg-white p-3 shadow-card transition hover:shadow-md " +
-        (isUrgent ? "border-red-300 ring-1 ring-red-100" : "border-slate-200")
+        "press block rounded-2xl border bg-[hsl(var(--surface))] p-3.5 shadow-sm hover:-translate-y-0.5 hover:shadow-md " +
+        (isUrgent ? "border-red-200 ring-1 ring-red-100" : "border-[hsl(var(--hairline))]")
       }
     >
       <div className="flex items-start justify-between gap-2">
-        <p className="truncate text-sm font-semibold text-slate-800">{customerLabel}</p>
+        <p className="truncate text-sm font-semibold text-[hsl(var(--text))]">{customerLabel}</p>
         <PriorityBadge priority={order.priority} />
       </div>
-      <p className="mt-1 truncate text-xs text-slate-500">{order.delivery_address}</p>
+      <p className="mt-1 truncate text-xs text-[hsl(var(--text-secondary))]">{order.delivery_address}</p>
       <div className="mt-3 flex items-center justify-between">
-        <span className="text-xs text-slate-400">
+        <span className="t-caption text-xs text-[hsl(var(--text-tertiary))]">
           {order.items.length} kalem · {formatDateTime(order.created_at)}
         </span>
-        <span className="text-sm font-semibold text-slate-900">
+        <span className="text-sm font-semibold tracking-[-0.01em] text-[hsl(var(--text))]">
           {formatCurrency(orderTotal(order))}
         </span>
       </div>

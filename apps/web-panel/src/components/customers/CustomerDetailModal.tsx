@@ -127,26 +127,26 @@ export function CustomerDetailModal({
     <Modal open={open} onClose={onClose} title={customer.full_name}>
       <div className="space-y-5">
         {/* Müşteri bilgileri */}
-        <section className="space-y-1 text-sm text-slate-700">
+        <section className="space-y-1 text-sm text-[hsl(var(--text))]">
           <div className="flex justify-between">
-            <span className="text-slate-500">Telefon</span>
+            <span className="text-[hsl(var(--text-secondary))]">Telefon</span>
             <span>{customer.phone}</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-slate-500">Mahalle</span>
+            <span className="text-[hsl(var(--text-secondary))]">Mahalle</span>
             <span>{customer.neighborhood ?? "—"}</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-slate-500">Adres</span>
+            <span className="text-[hsl(var(--text-secondary))]">Adres</span>
             <span className="max-w-[60%] text-right">{customer.address ?? "—"}</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-slate-500">Durum</span>
+            <span className="text-[hsl(var(--text-secondary))]">Durum</span>
             <span>{customer.is_active ? "Aktif" : "Pasif"}</span>
           </div>
           {customer.notes && (
             <div className="flex justify-between">
-              <span className="text-slate-500">Not</span>
+              <span className="text-[hsl(var(--text-secondary))]">Not</span>
               <span className="max-w-[60%] text-right">{customer.notes}</span>
             </div>
           )}
@@ -154,32 +154,32 @@ export function CustomerDetailModal({
 
         {/* Özet */}
         <section>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[hsl(var(--text-tertiary))]">
             Özet
           </h3>
           {loading && !summary ? (
-            <p className="text-sm text-slate-500">Yükleniyor…</p>
+            <p className="text-sm text-[hsl(var(--text-secondary))]">Yükleniyor…</p>
           ) : summary ? (
             <div className="grid grid-cols-3 gap-2 text-center">
-              <div className="rounded-lg bg-slate-50 p-3">
-                <div className="text-lg font-semibold text-slate-900">
+              <div className="rounded-lg bg-[hsl(var(--surface-2))] p-3">
+                <div className="text-lg font-semibold text-[hsl(var(--text))]">
                   {summary.total_order_count}
                 </div>
-                <div className="text-xs text-slate-500">Toplam Sipariş</div>
+                <div className="text-xs text-[hsl(var(--text-secondary))]">Toplam Sipariş</div>
               </div>
-              <div className="rounded-lg bg-slate-50 p-3">
-                <div className="text-sm font-semibold text-slate-900">
+              <div className="rounded-lg bg-[hsl(var(--surface-2))] p-3">
+                <div className="text-sm font-semibold text-[hsl(var(--text))]">
                   {summary.last_order_date
                     ? formatDateTime(summary.last_order_date)
                     : "—"}
                 </div>
-                <div className="text-xs text-slate-500">Son Sipariş</div>
+                <div className="text-xs text-[hsl(var(--text-secondary))]">Son Sipariş</div>
               </div>
-              <div className="rounded-lg bg-slate-50 p-3">
-                <div className="text-sm font-semibold text-slate-900">
+              <div className="rounded-lg bg-[hsl(var(--surface-2))] p-3">
+                <div className="text-sm font-semibold text-[hsl(var(--text))]">
                   {summary.favorite_product_name ?? "—"}
                 </div>
-                <div className="text-xs text-slate-500">Favori Ürün</div>
+                <div className="text-xs text-[hsl(var(--text-secondary))]">Favori Ürün</div>
               </div>
             </div>
           ) : (
@@ -189,11 +189,11 @@ export function CustomerDetailModal({
 
         {/* Abone numarası */}
         <section>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[hsl(var(--text-tertiary))]">
             Abone Numarası
           </h3>
           <div className="flex items-end gap-2">
-            <label className="flex flex-1 flex-col gap-1 text-xs font-medium text-slate-600">
+            <label className="flex flex-1 flex-col gap-1 text-xs font-medium text-[hsl(var(--text-secondary))]">
               Numara
               <input
                 value={subscriberInput}
@@ -203,7 +203,7 @@ export function CustomerDetailModal({
                   setSubError(null);
                 }}
                 placeholder="Boş bırakılırsa numara kaldırılır"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+                className="w-full rounded-lg border border-[hsl(var(--hairline-strong))] px-3 py-2 text-sm text-[hsl(var(--text))] outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
               />
             </label>
             <Button
@@ -231,7 +231,7 @@ export function CustomerDetailModal({
 
         {/* Abone geçmişi */}
         <section>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[hsl(var(--text-tertiary))]">
             Abone Geçmişi
           </h3>
           {history.length === 0 ? (
@@ -241,15 +241,15 @@ export function CustomerDetailModal({
               {history.map((h) => (
                 <li
                   key={h.id}
-                  className="flex items-center justify-between rounded-lg border border-slate-100 px-3 py-2 text-sm"
+                  className="flex items-center justify-between rounded-lg border border-[hsl(var(--hairline))] px-3 py-2 text-sm"
                 >
-                  <span className="font-medium text-slate-700">
+                  <span className="font-medium text-[hsl(var(--text))]">
                     {h.subscriber_number}{" "}
-                    <span className="font-normal text-slate-500">
+                    <span className="font-normal text-[hsl(var(--text-secondary))]">
                       · {ACTION_LABELS[h.action]}
                     </span>
                   </span>
-                  <span className="text-xs text-slate-400">
+                  <span className="text-xs text-[hsl(var(--text-tertiary))]">
                     {formatDateTime(h.created_at)}
                   </span>
                 </li>
@@ -261,7 +261,7 @@ export function CustomerDetailModal({
         <ErrorText>{error}</ErrorText>
 
         {/* Aksiyonlar */}
-        <div className="flex justify-between border-t border-slate-100 pt-4">
+        <div className="flex justify-between border-t border-[hsl(var(--hairline))] pt-4">
           {customer.is_active ? (
             <Button
               type="button"

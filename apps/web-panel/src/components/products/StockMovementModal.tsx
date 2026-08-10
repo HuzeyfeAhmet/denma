@@ -108,9 +108,9 @@ export function StockMovementModal({ open, onClose, onMoved, product }: Props) {
     <Modal open={open} onClose={onClose} title={title}>
       {product && (
         <div className="space-y-5">
-          <div className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
+          <div className="rounded-lg bg-[hsl(var(--surface-2))] px-3 py-2 text-xs text-[hsl(var(--text-secondary))]">
             Mevcut stok:{" "}
-            <span className="font-semibold text-slate-700">{product.stock_quantity}</span> adet ·
+            <span className="font-semibold text-[hsl(var(--text))]">{product.stock_quantity}</span> adet ·
             Min: {product.min_stock_level}
           </div>
 
@@ -157,17 +157,17 @@ export function StockMovementModal({ open, onClose, onMoved, product }: Props) {
 
           {/* (b) Hareket geçmişi */}
           <div>
-            <h3 className="mb-2 text-sm font-semibold text-slate-700">Hareket Geçmişi</h3>
+            <h3 className="mb-2 text-sm font-semibold text-[hsl(var(--text))]">Hareket Geçmişi</h3>
             {historyError && <ErrorText>{historyError}</ErrorText>}
             {loadingHistory ? (
-              <p className="text-sm text-slate-500">Yükleniyor…</p>
+              <p className="text-sm text-[hsl(var(--text-secondary))]">Yükleniyor…</p>
             ) : history.length === 0 ? (
               <EmptyState text="Henüz stok hareketi yok." />
             ) : (
-              <div className="max-h-64 overflow-y-auto rounded-lg border border-slate-100">
+              <div className="max-h-64 overflow-y-auto rounded-lg border border-[hsl(var(--hairline))]">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="text-left text-xs text-slate-400">
+                    <tr className="text-left text-xs text-[hsl(var(--text-tertiary))]">
                       <th className="px-3 py-2 font-medium">Tür</th>
                       <th className="px-3 py-2 font-medium">Adet</th>
                       <th className="px-3 py-2 font-medium">Stok</th>
@@ -176,7 +176,7 @@ export function StockMovementModal({ open, onClose, onMoved, product }: Props) {
                   </thead>
                   <tbody>
                     {history.map((m) => (
-                      <tr key={m.id} className="border-t border-slate-100">
+                      <tr key={m.id} className="border-t border-[hsl(var(--hairline))]">
                         <td className="px-3 py-2">
                           <span
                             className={
@@ -188,14 +188,14 @@ export function StockMovementModal({ open, onClose, onMoved, product }: Props) {
                             {MOVEMENT_LABEL[m.movement_type]}
                           </span>
                         </td>
-                        <td className="px-3 py-2 text-slate-700">
+                        <td className="px-3 py-2 text-[hsl(var(--text))]">
                           {m.movement_type === "in" ? "+" : "−"}
                           {m.quantity}
                         </td>
-                        <td className="px-3 py-2 text-slate-500">
+                        <td className="px-3 py-2 text-[hsl(var(--text-secondary))]">
                           {m.previous_quantity} → {m.new_quantity}
                         </td>
-                        <td className="px-3 py-2 text-slate-500">{formatDateTime(m.created_at)}</td>
+                        <td className="px-3 py-2 text-[hsl(var(--text-secondary))]">{formatDateTime(m.created_at)}</td>
                       </tr>
                     ))}
                   </tbody>

@@ -8,7 +8,7 @@ import { NotificationsProvider } from "@/components/NotificationsProvider";
 export default function DriverLayout({ children }: { children: React.ReactNode }) {
   return (
     <NotificationsProvider>
-      <div className="min-h-screen bg-slate-100">{children}</div>
+      <div className="min-h-screen bg-[hsl(var(--surface-2))]">{children}</div>
     </NotificationsProvider>
   );
 }

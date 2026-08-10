@@ -118,8 +118,8 @@ export function EmployeeFormModal({ open, onClose, onSaved, employee }: Props) {
         )}
 
         {isEdit && (
-          <p className="text-xs text-slate-400">
-            E-posta: <span className="text-slate-600">{employee?.email}</span>
+          <p className="text-xs text-[hsl(var(--text-tertiary))]">
+            E-posta: <span className="text-[hsl(var(--text-secondary))]">{employee?.email}</span>
           </p>
         )}
 
@@ -148,12 +148,12 @@ export function EmployeeFormModal({ open, onClose, onSaved, employee }: Props) {
         </SelectField>
 
         {isEdit && (
-          <label className="flex items-center gap-2 text-sm text-slate-600">
+          <label className="flex items-center gap-2 text-sm text-[hsl(var(--text-secondary))]">
             <input
               type="checkbox"
               checked={isActive}
               onChange={(e) => setIsActive(e.target.checked)}
-              className="h-4 w-4 rounded border-slate-300"
+              className="h-4 w-4 rounded border-[hsl(var(--hairline-strong))]"
             />
             Aktif
           </label>

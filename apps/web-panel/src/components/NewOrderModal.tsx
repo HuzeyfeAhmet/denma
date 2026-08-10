@@ -106,7 +106,7 @@ export function NewOrderModal({
         </SelectField>
 
         <div className="space-y-2">
-          <span className="text-xs font-medium text-slate-600">Ürünler</span>
+          <span className="text-xs font-medium text-[hsl(var(--text-secondary))]">Ürünler</span>
           {rows.map((row, i) => (
             <div key={i} className="flex items-end gap-2">
               <div className="flex-1">
@@ -128,7 +128,7 @@ export function NewOrderModal({
                 min={1}
                 value={row.quantity}
                 onChange={(e) => updateRow(i, { quantity: Number(e.target.value) })}
-                className="w-20 rounded-lg border border-slate-300 px-2 py-2 text-sm"
+                className="w-20 rounded-lg border border-[hsl(var(--hairline-strong))] px-2 py-2 text-sm"
                 aria-label="Adet"
               />
               {rows.length > 1 && (

@@ -78,13 +78,13 @@ export default function MyDeliveriesPage() {
 
   return (
     <div className="mx-auto flex min-h-screen max-w-md flex-col">
-      <header className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3">
-        <h1 className="text-lg font-bold text-slate-900">Bugünkü İşlerim</h1>
+      <header className="sticky top-0 z-10 flex items-center justify-between border-b border-[hsl(var(--hairline))] bg-white px-4 py-3">
+        <h1 className="text-lg font-bold text-[hsl(var(--text))]">Bugünkü İşlerim</h1>
         <div className="flex items-center gap-2">
           <NotificationBell />
           <button
             onClick={onLogout}
-            className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 active:bg-slate-100"
+            className="rounded-lg border border-[hsl(var(--hairline-strong))] px-3 py-1.5 text-sm font-medium text-[hsl(var(--text))] active:bg-[hsl(var(--surface-2))]"
           >
             Çıkış
           </button>
@@ -99,12 +99,12 @@ export default function MyDeliveriesPage() {
         )}
 
         {loading ? (
-          <p className="text-base text-slate-500">Yükleniyor…</p>
+          <p className="text-base text-[hsl(var(--text-secondary))]">Yükleniyor…</p>
         ) : (
           <>
             {active.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-300 p-8 text-center">
-                <p className="text-lg font-medium text-slate-500">Bekleyen teslimat yok 🎉</p>
+              <div className="rounded-2xl border border-dashed border-[hsl(var(--hairline-strong))] p-8 text-center">
+                <p className="text-lg font-medium text-[hsl(var(--text-secondary))]">Bekleyen teslimat yok 🎉</p>
               </div>
             ) : (
               active.map((order) => (
@@ -116,7 +116,7 @@ export default function MyDeliveriesPage() {
               <div className="pt-2">
                 <button
                   onClick={() => setShowDone((v) => !v)}
-                  className="w-full rounded-xl bg-slate-200 py-3 text-base font-semibold text-slate-700 active:bg-slate-300"
+                  className="w-full rounded-xl bg-slate-200 py-3 text-base font-semibold text-[hsl(var(--text))] active:bg-slate-300"
                 >
                   {showDone ? "Gizle" : `Bugün Teslim Ettiklerim (${doneToday.length})`}
                 </button>

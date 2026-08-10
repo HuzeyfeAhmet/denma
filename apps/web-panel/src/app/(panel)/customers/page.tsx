@@ -75,23 +75,23 @@ export default function CustomersPage() {
       />
 
       <Card>
-        <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
+        <label className="flex flex-col gap-1 text-xs font-medium text-[hsl(var(--text-secondary))]">
           Ara (ad / telefon)
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="İsim ile ara…"
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+            className="w-full rounded-lg border border-[hsl(var(--hairline-strong))] px-3 py-2 text-sm text-[hsl(var(--text))] outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
           />
         </label>
       </Card>
 
       <ErrorText>{error}</ErrorText>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-card">
+      <div className="overflow-x-auto rounded-xl border border-[hsl(var(--hairline))] bg-white shadow-sm">
         {loading ? (
-          <p className="p-6 text-sm text-slate-500">Yükleniyor…</p>
+          <p className="p-6 text-sm text-[hsl(var(--text-secondary))]">Yükleniyor…</p>
         ) : customers.length === 0 ? (
           <div className="p-4">
             <EmptyState text="Müşteri bulunamadı." />
@@ -99,7 +99,7 @@ export default function CustomersPage() {
         ) : (
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-left text-xs text-slate-400">
+              <tr className="bg-[hsl(var(--surface-2))] uppercase tracking-wide text-left text-xs text-[hsl(var(--text-tertiary))]">
                 <th className="px-4 py-3 font-medium">Ad Soyad</th>
                 <th className="px-4 py-3 font-medium">Telefon</th>
                 <th className="px-4 py-3 font-medium">Abone No</th>
@@ -111,17 +111,17 @@ export default function CustomersPage() {
               {customers.map((c) => (
                 <tr
                   key={c.id}
-                  className={`border-t border-slate-100 ${c.is_active ? "" : "opacity-50"}`}
+                  className={`border-t border-[hsl(var(--hairline))] ${c.is_active ? "" : "opacity-50"}`}
                 >
-                  <td className="px-4 py-3 font-medium text-slate-800">{c.full_name}</td>
-                  <td className="px-4 py-3 text-slate-600">{c.phone}</td>
-                  <td className="px-4 py-3 text-slate-600">{c.subscriber_number ?? "—"}</td>
+                  <td className="px-4 py-3 font-medium text-[hsl(var(--text))]">{c.full_name}</td>
+                  <td className="px-4 py-3 text-[hsl(var(--text-secondary))]">{c.phone}</td>
+                  <td className="px-4 py-3 text-[hsl(var(--text-secondary))]">{c.subscriber_number ?? "—"}</td>
                   <td className="px-4 py-3">
                     <span
                       className={
                         c.is_active
                           ? "rounded-full bg-green-50 px-2 py-0.5 text-xs text-green-700 ring-1 ring-inset ring-green-200"
-                          : "rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500 ring-1 ring-inset ring-slate-200"
+                          : "rounded-full bg-[hsl(var(--surface-2))] px-2 py-0.5 text-xs text-[hsl(var(--text-secondary))] ring-1 ring-inset ring-[hsl(var(--hairline))]"
                       }
                     >
                       {c.is_active ? "Aktif" : "Pasif"}

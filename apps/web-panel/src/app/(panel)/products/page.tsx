@@ -130,14 +130,14 @@ export default function ProductsPage() {
       {error && <ErrorText>{error}</ErrorText>}
 
       {loading ? (
-        <p className="text-sm text-slate-500">Yükleniyor…</p>
+        <p className="text-sm text-[hsl(var(--text-secondary))]">Yükleniyor…</p>
       ) : products.length === 0 ? (
         <EmptyState text="Bu filtreye uyan ürün yok." />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-card">
+        <div className="overflow-x-auto rounded-xl border border-[hsl(var(--hairline))] bg-white shadow-sm">
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-left text-xs text-slate-400">
+              <tr className="bg-[hsl(var(--surface-2))] uppercase tracking-wide text-left text-xs text-[hsl(var(--text-tertiary))]">
                 <th className="px-4 py-3 font-medium">Ürün</th>
                 <th className="px-4 py-3 font-medium">Kategori</th>
                 <th className="px-4 py-3 font-medium">Satış Fiyatı</th>
@@ -152,15 +152,15 @@ export default function ProductsPage() {
                 return (
                   <tr
                     key={p.id}
-                    className={`border-t border-slate-100 ${low ? "bg-red-50" : ""}`}
+                    className={`border-t border-[hsl(var(--hairline))] ${low ? "bg-red-50" : ""}`}
                   >
-                    <td className="px-4 py-3 font-medium text-slate-800">{p.name}</td>
-                    <td className="px-4 py-3 text-slate-500">
+                    <td className="px-4 py-3 font-medium text-[hsl(var(--text))]">{p.name}</td>
+                    <td className="px-4 py-3 text-[hsl(var(--text-secondary))]">
                       {p.category_id ? categoryName[p.category_id] ?? "—" : "—"}
                     </td>
-                    <td className="px-4 py-3 text-slate-700">{formatTRY(p.sales_price)}</td>
+                    <td className="px-4 py-3 text-[hsl(var(--text))]">{formatTRY(p.sales_price)}</td>
                     <td className="px-4 py-3">
-                      <span className={low ? "font-semibold text-red-600" : "text-slate-700"}>
+                      <span className={low ? "font-semibold text-red-600" : "text-[hsl(var(--text))]"}>
                         {p.stock_quantity}
                       </span>
                       {low && (
@@ -169,7 +169,7 @@ export default function ProductsPage() {
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-slate-500">{p.min_stock_level}</td>
+                    <td className="px-4 py-3 text-[hsl(var(--text-secondary))]">{p.min_stock_level}</td>
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-2">
                         <Button variant="secondary" onClick={() => setStockFor(p)}>

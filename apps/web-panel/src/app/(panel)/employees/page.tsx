@@ -114,14 +114,14 @@ export default function EmployeesPage() {
       {error && <ErrorText>{error}</ErrorText>}
 
       {loading ? (
-        <p className="text-sm text-slate-500">Yükleniyor…</p>
+        <p className="text-sm text-[hsl(var(--text-secondary))]">Yükleniyor…</p>
       ) : employees.length === 0 ? (
         <EmptyState text="Henüz çalışan yok." />
       ) : (
         <Card className="overflow-x-auto p-0">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-400">
+              <tr className="bg-[hsl(var(--surface-2))] uppercase tracking-wide border-b border-[hsl(var(--hairline))] text-left text-xs uppercase tracking-wide text-[hsl(var(--text-tertiary))]">
                 <th className="px-4 py-3 font-medium">Ad Soyad</th>
                 <th className="px-4 py-3 font-medium">E-posta</th>
                 <th className="px-4 py-3 font-medium">Rol</th>
@@ -133,13 +133,13 @@ export default function EmployeesPage() {
             </thead>
             <tbody>
               {employees.map((employee) => (
-                <tr key={employee.id} className="border-b border-slate-100 last:border-0">
-                  <td className="px-4 py-3 font-medium text-slate-800">{employee.full_name}</td>
-                  <td className="px-4 py-3 text-slate-600">{employee.email}</td>
-                  <td className="px-4 py-3 text-slate-600">{roleLabel(employee.role_name)}</td>
-                  <td className="px-4 py-3 text-slate-600">{employee.phone ?? "—"}</td>
+                <tr key={employee.id} className="border-b border-[hsl(var(--hairline))] last:border-0">
+                  <td className="px-4 py-3 font-medium text-[hsl(var(--text))]">{employee.full_name}</td>
+                  <td className="px-4 py-3 text-[hsl(var(--text-secondary))]">{employee.email}</td>
+                  <td className="px-4 py-3 text-[hsl(var(--text-secondary))]">{roleLabel(employee.role_name)}</td>
+                  <td className="px-4 py-3 text-[hsl(var(--text-secondary))]">{employee.phone ?? "—"}</td>
                   {hasDeliverer && (
-                    <td className="px-4 py-3 text-slate-600">
+                    <td className="px-4 py-3 text-[hsl(var(--text-secondary))]">
                       {employee.role_name === "teslimatci"
                         ? (activeDeliveries[employee.id] ?? 0)
                         : "—"}
@@ -151,7 +151,7 @@ export default function EmployeesPage() {
                         Aktif
                       </span>
                     ) : (
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">
+                      <span className="rounded-full bg-[hsl(var(--surface-2))] px-2 py-0.5 text-xs font-medium text-[hsl(var(--text-secondary))]">
                         Pasif
                       </span>
                     )}

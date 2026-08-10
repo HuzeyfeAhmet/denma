@@ -162,9 +162,9 @@ export function ProductFormModal({ open, onClose, onSaved, categories, product }
 
         {/* Stok miktarı salt-okunur: yalnız düzenleme modunda bilgi olarak gösterilir. */}
         {isEdit && product && (
-          <div className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
+          <div className="rounded-lg bg-[hsl(var(--surface-2))] px-3 py-2 text-xs text-[hsl(var(--text-secondary))]">
             Mevcut stok:{" "}
-            <span className="font-semibold text-slate-700">{product.stock_quantity}</span> adet.
+            <span className="font-semibold text-[hsl(var(--text))]">{product.stock_quantity}</span> adet.
             Stok yalnızca stok hareketiyle değişir.
           </div>
         )}

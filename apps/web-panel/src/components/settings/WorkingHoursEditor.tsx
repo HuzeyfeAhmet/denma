@@ -22,7 +22,7 @@ export const DAYS: { key: DayKey; label: string }[] = [
 ];
 
 const timeInputClass =
-  "rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm text-slate-800 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 disabled:bg-slate-50 disabled:text-slate-400";
+  "rounded-lg border border-[hsl(var(--hairline-strong))] px-2.5 py-1.5 text-sm text-[hsl(var(--text))] outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 disabled:bg-[hsl(var(--surface-2))] disabled:text-[hsl(var(--text-tertiary))]";
 
 export function WorkingHoursEditor({
   value,
@@ -43,11 +43,11 @@ export function WorkingHoursEditor({
         return (
           <div
             key={key}
-            className="flex flex-col gap-2 rounded-lg border border-slate-100 px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
+            className="flex flex-col gap-2 rounded-lg border border-[hsl(var(--hairline))] px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
           >
-            <span className="w-24 text-sm font-medium text-slate-700">{label}</span>
+            <span className="w-24 text-sm font-medium text-[hsl(var(--text))]">{label}</span>
             <div className="flex flex-wrap items-center gap-3">
-              <label className="flex items-center gap-1.5 text-xs text-slate-600">
+              <label className="flex items-center gap-1.5 text-xs text-[hsl(var(--text-secondary))]">
                 Açılış
                 <input
                   type="time"
@@ -57,7 +57,7 @@ export function WorkingHoursEditor({
                   className={timeInputClass}
                 />
               </label>
-              <label className="flex items-center gap-1.5 text-xs text-slate-600">
+              <label className="flex items-center gap-1.5 text-xs text-[hsl(var(--text-secondary))]">
                 Kapanış
                 <input
                   type="time"
@@ -67,12 +67,12 @@ export function WorkingHoursEditor({
                   className={timeInputClass}
                 />
               </label>
-              <label className="flex items-center gap-1.5 text-sm text-slate-600">
+              <label className="flex items-center gap-1.5 text-sm text-[hsl(var(--text-secondary))]">
                 <input
                   type="checkbox"
                   checked={closed}
                   onChange={(e) => updateDay(key, { is_closed: e.target.checked })}
-                  className="h-4 w-4 rounded border-slate-300"
+                  className="h-4 w-4 rounded border-[hsl(var(--hairline-strong))]"
                 />
                 Kapalı
               </label>
