@@ -171,6 +171,7 @@ export function StockMovementModal({ open, onClose, onMoved, product }: Props) {
                       <th className="px-3 py-2 font-medium">Tür</th>
                       <th className="px-3 py-2 font-medium">Adet</th>
                       <th className="px-3 py-2 font-medium">Stok</th>
+                      <th className="px-3 py-2 font-medium">Açıklama</th>
                       <th className="px-3 py-2 font-medium">Tarih</th>
                     </tr>
                   </thead>
@@ -194,6 +195,9 @@ export function StockMovementModal({ open, onClose, onMoved, product }: Props) {
                         </td>
                         <td className="px-3 py-2 text-[hsl(var(--text-secondary))]">
                           {m.previous_quantity} → {m.new_quantity}
+                        </td>
+                        <td className="max-w-[12rem] truncate px-3 py-2 text-[hsl(var(--text-secondary))]" title={m.note ?? undefined}>
+                          {m.note?.trim() ? m.note : "—"}
                         </td>
                         <td className="px-3 py-2 text-[hsl(var(--text-secondary))]">{formatDateTime(m.created_at)}</td>
                       </tr>
