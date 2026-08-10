@@ -63,7 +63,7 @@ async def test_report_computes_counts_finance_and_stock(client):
     o1 = await _order(client, headers, customer_id, product_id, 2)  # teslim -> 100.00 ciro
     o2 = await _order(client, headers, customer_id, product_id, 1)  # iptal
     await _order(client, headers, customer_id, product_id, 1)  # NEW kalir
-    await _advance(client, headers, o1["id"], "confirmed", "preparing", "out_for_delivery", "delivered")
+    await _advance(client, headers, o1["id"], "preparing", "out_for_delivery", "delivered")
     await _advance(client, headers, o2["id"], "cancelled")
 
     # Manuel gider.
@@ -99,7 +99,7 @@ async def test_report_finance_matches_get_finance_summary(client):
     döndürdüğüyle birebir aynı olmalı (mantık kopyalanmadı, tekrar kullanıldı)."""
     headers, customer_id, product_id = await _setup(client)
     o = await _order(client, headers, customer_id, product_id, 3)  # 150.00
-    await _advance(client, headers, o["id"], "confirmed", "preparing", "out_for_delivery", "delivered")
+    await _advance(client, headers, o["id"], "preparing", "out_for_delivery", "delivered")
     await client.post(
         "/finance/entries", headers=headers, json={"entry_type": "income", "category": "manual_income", "amount": "25.00"}
     )

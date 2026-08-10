@@ -10,7 +10,7 @@ Bu doküman, Faz 14'te kurulan `Order`/`OrderItem` modellerini, adres+fiyat snap
 |---|---|---|
 | `id`, `company_id`, `created_at`, `updated_at` | — | `TenantScopedBase`'den |
 | `customer_id` | UUID, NOT NULL, FK → `customers.id` | Sipariş sahibi müşteri |
-| `status` | String (enum) | `new`/`confirmed`/`preparing`/`out_for_delivery`/`delivered`/`cancelled`, default `new` |
+| `status` | String (enum) | `new`/`preparing`/`out_for_delivery`/`delivered`/`cancelled`, default `new` (ADR-042: `confirmed` kaldırıldı) |
 | `priority` | String (enum) | `normal`/`urgent`, default `normal` (Faz 21 sadece davranış/UI ekleyecek) |
 | `delivery_address` | String, NOT NULL | Müşterinin o anki adresinin **snapshot**'ı (bkz. Bölüm 2) |
 | `note` | Text, nullable | Serbest sipariş notu |
@@ -41,20 +41,24 @@ Hem `OrderItem.unit_price_snapshot` hem `Order.delivery_address`, sipariş oluş
 
 `core/order_state_machine.py::ALLOWED_TRANSITIONS`:
 
+**ADR-042 (2026-08-10) — esnek/opsiyonel hazırlık:** `confirmed` (Onaylandı) durumu kaldırıldı; hazırlık artık opsiyonel. `preparing` UI'da **"Hazırlanacak"** etiketiyle gösterilir.
+
 ```
-        ┌─────────────────────── cancelled (terminal) ───────────────────────┐
-        │                          ▲         ▲          ▲                     │
-        │                          │         │          │                     │
-      new ──► confirmed ──► preparing ──► out_for_delivery ──► delivered (terminal)
+        ┌──────────────────── cancelled (terminal) ────────────────────┐
+        │                       ▲            ▲            ▲             │
+        │                       │            │            │             │
+      new ──────► preparing ──────► out_for_delivery ──► delivered (terminal)
+        └──────────────────────────► ▲   (preparing atlanabilir)
 ```
 
+- `new` doğrudan `preparing` **veya** `out_for_delivery`'ye geçebilir (hazırlık opsiyonel).
 - Her durumdan (`delivered`/`cancelled` hariç) `cancelled`'a geçilebilir.
-- İleri geçişler tek adımdır (`new → out_for_delivery` gibi atlama YASAK → 409).
+- Teslimat adımını atlamak YASAK: `new → delivered` / `preparing → delivered` → 409 (araya `out_for_delivery` girmeli).
 - `delivered` ve `cancelled` **terminaldir** — hiçbir yere geçilemez.
 - Geçersiz bir geçiş → `409 Conflict`, "Gecersiz durum gecisi: 'X' -> 'Y'".
 - `delivered`'a geçişte `delivered_at = now()`, `cancelled`'a geçişte `cancelled_at = now()` otomatik set edilir.
 
-Ayrıca `EDITABLE_STATUSES = {new, confirmed}`: sadece bu iki durumda `PATCH /orders/{id}` ile adres/not/`deliverer_id` düzenlenebilir; `preparing` ve sonrası kilitlenir (teslimat süreci başlamış bir siparişin adresi değişmemeli) → 409 (bkz. `test_order_edit_lock.py`).
+Ayrıca `EDITABLE_STATUSES = {new}`: sadece bu durumda `PATCH /orders/{id}` ile adres/not/`deliverer_id` düzenlenebilir; `preparing` ve sonrası kilitlenir (hazırlık/teslimat süreci başlamış bir siparişin adresi değişmemeli) → 409 (bkz. `test_order_edit_lock.py`).
 
 ## 4. Sipariş Oluşturma Akışı — Stok Entegrasyonu
 
@@ -86,7 +90,7 @@ Proje tanımında "Operatör: sadece sipariş yönetebilir" dendiği için `oper
 | `POST /orders` | `order.create` |
 | `GET /orders` (filtreler: `status`, `customer_id`, `priority`, tarih aralığı, sayfalama) | `order.read` |
 | `GET /orders/{id}` (kalemleriyle) | `order.read` |
-| `PATCH /orders/{id}` (adres/not/deliverer, sadece new/confirmed) | `order.manage` |
+| `PATCH /orders/{id}` (adres/not/deliverer, sadece new) | `order.manage` |
 | `PATCH /orders/{id}/status` | `order.manage` |
 
 ## Faz 15'e Not

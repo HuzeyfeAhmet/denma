@@ -30,7 +30,7 @@ async def test_cannot_deliver_order_assigned_to_another_deliverer(client):
     await client.patch(
         f"/orders/{order['id']}/assign-deliverer", headers=admin_headers, json={"deliverer_id": d2_id}
     )
-    await advance(client, admin_headers, order["id"], "confirmed", "preparing", "out_for_delivery")
+    await advance(client, admin_headers, order["id"], "preparing", "out_for_delivery")
 
     response = await client.patch(
         f"/orders/{order['id']}/status", headers=d1_headers, json={"status": "delivered"}
@@ -48,7 +48,7 @@ async def test_cannot_deliver_own_order_not_out_for_delivery(client):
         f"/orders/{order['id']}/assign-deliverer", headers=admin_headers, json={"deliverer_id": d_id}
     )
     # Sadece CONFIRMED'a getir (OUT_FOR_DELIVERY degil).
-    await advance(client, admin_headers, order["id"], "confirmed")
+    await advance(client, admin_headers, order["id"], "preparing")
 
     response = await client.patch(
         f"/orders/{order['id']}/status", headers=d_headers, json={"status": "delivered"}
@@ -64,7 +64,7 @@ async def test_deliverer_cannot_cancel_order(client):
     await client.patch(
         f"/orders/{order['id']}/assign-deliverer", headers=admin_headers, json={"deliverer_id": d_id}
     )
-    await advance(client, admin_headers, order["id"], "confirmed", "preparing", "out_for_delivery")
+    await advance(client, admin_headers, order["id"], "preparing", "out_for_delivery")
 
     # Kendi siparisi + OUT_FOR_DELIVERY ama iptal etmeye calisiyor -> 403 (sadece
     # 'teslim edildi' yapabilir).
@@ -86,6 +86,6 @@ async def test_deliverer_cannot_advance_intermediate_status(client):
     )
 
     response = await client.patch(
-        f"/orders/{order['id']}/status", headers=d_headers, json={"status": "confirmed"}
+        f"/orders/{order['id']}/status", headers=d_headers, json={"status": "preparing"}
     )
     assert response.status_code == 403

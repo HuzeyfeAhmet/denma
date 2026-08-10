@@ -49,7 +49,7 @@ async def test_duplicate_order_revenue_entry_rejected(client):
             json={"customer_id": customer["id"], "items": [{"product_id": product["id"], "quantity": 1}]},
         )
     ).json()
-    for s in ["confirmed", "preparing", "out_for_delivery", "delivered"]:
+    for s in ["preparing", "out_for_delivery", "delivered"]:
         await client.patch(f"/orders/{order['id']}/status", headers=headers, json={"status": s})
 
     # Otomatik olusan gelir kaydinin referans/firma/kullanici bilgilerini al.

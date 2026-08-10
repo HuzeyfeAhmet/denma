@@ -19,7 +19,6 @@ _LOW_STOCK_LIMIT = 10
 # Tarihe bakilmaz — birikmis siparisler de bekliyordur.
 _PENDING_STATUSES = (
     OrderStatus.NEW.value,
-    OrderStatus.CONFIRMED.value,
     OrderStatus.PREPARING.value,
     OrderStatus.OUT_FOR_DELIVERY.value,
 )

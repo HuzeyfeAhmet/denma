@@ -69,7 +69,7 @@ async def test_my_deliveries_returns_urgent_first(client):
             json={"deliverer_id": deliverer_id},
         )
         assert assign.status_code == 200, assign.text
-        await advance(client, admin, order["id"], "confirmed", "preparing", "out_for_delivery")
+        await advance(client, admin, order["id"], "preparing", "out_for_delivery")
 
     # Önce oluşturulan 'first' normal kalır; sonraki 'second' acil yapılır —
     # yine de teslimat ekranında 'second' üstte olmalı.

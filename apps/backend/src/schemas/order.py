@@ -26,7 +26,7 @@ class OrderCreateRequest(BaseModel):
 
 
 class OrderUpdateRequest(BaseModel):
-    # Sadece status NEW veya CONFIRMED iken uygulanabilir (bkz.
+    # Sadece status NEW iken uygulanabilir (bkz.
     # core/order_state_machine.py::EDITABLE_STATUSES) — servis katmani
     # bunu zorlar, burada sadece alanlar tanimlidir.
     delivery_address: str | None = None

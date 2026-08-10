@@ -23,7 +23,7 @@ async def test_firma_admini_full_transitions_and_cancel(client):
     admin_headers, slug, unique = await setup_company(client)
 
     order = await create_order_ready(client, admin_headers, unique)
-    for s in ["confirmed", "preparing", "out_for_delivery", "delivered"]:
+    for s in ["preparing", "out_for_delivery", "delivered"]:
         r = await client.patch(f"/orders/{order['id']}/status", headers=admin_headers, json={"status": s})
         assert r.status_code == 200, f"{s}: {r.text}"
 
@@ -39,7 +39,7 @@ async def test_operator_full_transitions(client):
     operator_headers = await create_operator(client, admin_headers, slug, unique)
 
     order = await create_order_ready(client, admin_headers, unique)
-    for s in ["confirmed", "preparing", "out_for_delivery", "delivered"]:
+    for s in ["preparing", "out_for_delivery", "delivered"]:
         r = await client.patch(f"/orders/{order['id']}/status", headers=operator_headers, json={"status": s})
         assert r.status_code == 200, f"{s}: {r.text}"
 
@@ -50,6 +50,6 @@ async def test_admin_can_assign_and_deliver_without_deliverer_restriction(client
     admin_headers, slug, unique = await setup_company(client)
     order = await create_order_ready(client, admin_headers, unique)
     # Teslimatci atanmadan admin dogrudan surecin sonuna kadar goturur.
-    for s in ["confirmed", "preparing", "out_for_delivery", "delivered"]:
+    for s in ["preparing", "out_for_delivery", "delivered"]:
         r = await client.patch(f"/orders/{order['id']}/status", headers=admin_headers, json={"status": s})
         assert r.status_code == 200

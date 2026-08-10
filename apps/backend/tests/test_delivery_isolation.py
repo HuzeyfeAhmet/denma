@@ -30,7 +30,7 @@ async def test_deliverer_cannot_access_other_company_order(client):
     await client.patch(
         f"/orders/{order_a['id']}/assign-deliverer", headers=admin_a, json={"deliverer_id": da_id}
     )
-    await advance(client, admin_a, order_a["id"], "confirmed", "preparing", "out_for_delivery")
+    await advance(client, admin_a, order_a["id"], "preparing", "out_for_delivery")
 
     # Firma B'nin teslimatcisi.
     _, db_headers = await create_teslimatci(client, admin_b, slug_b, unique_b)

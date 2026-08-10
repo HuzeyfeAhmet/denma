@@ -16,8 +16,10 @@ if TYPE_CHECKING:
 
 
 class OrderStatus(StrEnum):
+    # ADR-042: "confirmed" (Onaylandı) kaldırıldı — esnek/opsiyonel hazırlık
+    # akışı (Yeni → {Hazırlanacak (ops.) / Yolda} → Teslim). Eski confirmed
+    # kayıtları migration ile 'new'e taşınır.
     NEW = "new"
-    CONFIRMED = "confirmed"
     PREPARING = "preparing"
     OUT_FOR_DELIVERY = "out_for_delivery"
     DELIVERED = "delivered"

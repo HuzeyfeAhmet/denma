@@ -20,9 +20,9 @@ export type ISODateTime = string;
 /** Numeric(10,2) — string olarak tasinir (orn. "45.50"), asla number degil. */
 export type Decimal = string;
 
+// ADR-042: "confirmed" (Onaylandı) kaldırıldı — esnek/opsiyonel hazırlık akışı.
 export type OrderStatus =
   | "new"
-  | "confirmed"
   | "preparing"
   | "out_for_delivery"
   | "delivered"

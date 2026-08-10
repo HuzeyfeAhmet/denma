@@ -103,7 +103,7 @@ async def test_cancellation_from_preparing_also_restores_stock(client):
     assert (await client.get(f"/products/{product['id']}", headers=headers)).json()["stock_quantity"] == 25
 
     # PREPARING durumuna ilerlet, sonra iptal et.
-    await client.patch(f"/orders/{order['id']}/status", headers=headers, json={"status": "confirmed"})
+    await client.patch(f"/orders/{order['id']}/status", headers=headers, json={"status": "preparing"})
     await client.patch(f"/orders/{order['id']}/status", headers=headers, json={"status": "preparing"})
     cancel = await client.patch(f"/orders/{order['id']}/status", headers=headers, json={"status": "cancelled"})
     assert cancel.status_code == 200

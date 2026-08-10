@@ -233,7 +233,7 @@ async def update_order(
         # degismemeli (bkz. tests/test_order_edit_lock.py).
         raise ConflictError(
             f"'{order.status}' durumundaki bir siparis duzenlenemez; sadece "
-            "'new' veya 'confirmed' durumunda adres/not/teslimatci degistirilebilir."
+            "'new' durumunda adres/not/teslimatci degistirilebilir."
         )
 
     if payload.delivery_address is not None:
@@ -328,7 +328,7 @@ async def assign_deliverer(
 
 
 # Faz 21: Öncelik yalnız terminal durumlarda kilitli. Bu, Faz 14'teki genel
-# edit-lock'tan (NEW/CONFIRMED) BİLİNÇLİ olarak daha geniştir — hazırlanırken ya
+# edit-lock'tan (yalnız NEW) BİLİNÇLİ olarak daha geniştir — hazırlanırken ya
 # da yoldayken bile bir sipariş acil hale getirilip teslimat sırasında öne
 # alınabilmelidir (gerçek iş senaryosu, bkz. docs/urgent-order-system.md).
 _PRIORITY_LOCKED_STATUSES = (OrderStatus.DELIVERED, OrderStatus.CANCELLED)

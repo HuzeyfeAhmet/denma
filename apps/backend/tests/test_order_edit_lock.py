@@ -53,22 +53,6 @@ async def test_edit_allowed_in_new_status(client):
     assert response.json()["note"] == "Yeni not"
 
 
-async def test_edit_allowed_in_confirmed_status(client):
-    unique = uuid.uuid4().hex[:8]
-    tokens = await register_company(
-        client, company_name=f"Firma {unique}", admin_email=f"admin-{unique}@example.com"
-    )
-    headers = auth_headers(tokens["access_token"])
-    order = await _create_order(client, headers, unique)
-    await client.patch(f"/orders/{order['id']}/status", headers=headers, json={"status": "confirmed"})
-
-    response = await client.patch(
-        f"/orders/{order['id']}", headers=headers, json={"delivery_address": "Confirmed Asamasinda Degisti"}
-    )
-    assert response.status_code == 200
-    assert response.json()["delivery_address"] == "Confirmed Asamasinda Degisti"
-
-
 async def test_edit_locked_in_preparing_status(client):
     unique = uuid.uuid4().hex[:8]
     tokens = await register_company(
@@ -76,7 +60,7 @@ async def test_edit_locked_in_preparing_status(client):
     )
     headers = auth_headers(tokens["access_token"])
     order = await _create_order(client, headers, unique)
-    await client.patch(f"/orders/{order['id']}/status", headers=headers, json={"status": "confirmed"})
+    # ADR-042: NEW -> preparing dogrudan (confirmed kaldirildi).
     await client.patch(f"/orders/{order['id']}/status", headers=headers, json={"status": "preparing"})
 
     response = await client.patch(

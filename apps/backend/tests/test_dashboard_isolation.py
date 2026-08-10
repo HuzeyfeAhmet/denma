@@ -47,7 +47,7 @@ async def test_dashboard_is_tenant_isolated(client):
             json={"customer_id": customer_a, "items": [{"product_id": product_a, "quantity": 2}]},
         )
     ).json()
-    for s in ["confirmed", "preparing", "out_for_delivery", "delivered"]:
+    for s in ["preparing", "out_for_delivery", "delivered"]:
         await client.patch(f"/orders/{order['id']}/status", headers=headers_a, json={"status": s})
 
     # Firma A dolu rakamlar gorur.

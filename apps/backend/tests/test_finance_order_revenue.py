@@ -36,7 +36,7 @@ async def _setup(client):
 
 
 async def _deliver(client, headers, order_id):
-    for s in ["confirmed", "preparing", "out_for_delivery", "delivered"]:
+    for s in ["preparing", "out_for_delivery", "delivered"]:
         r = await client.patch(f"/orders/{order_id}/status", headers=headers, json={"status": s})
         assert r.status_code == 200, r.text
 
@@ -79,7 +79,7 @@ async def test_non_delivered_order_creates_no_revenue(client):
         )
     ).json()
     # Sadece CONFIRMED'a ilerlet — teslim etme.
-    await client.patch(f"/orders/{order['id']}/status", headers=headers, json={"status": "confirmed"})
+    await client.patch(f"/orders/{order['id']}/status", headers=headers, json={"status": "preparing"})
 
     entries = (await client.get("/finance/entries", headers=headers)).json()
     assert [e for e in entries if e["category"] == "order_revenue"] == []

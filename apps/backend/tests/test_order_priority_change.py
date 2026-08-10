@@ -34,13 +34,8 @@ async def test_priority_change_allowed_in_non_terminal_statuses(client):
     assert r.status_code == 200, r.text
     assert r.json()["priority"] == "urgent"
 
-    # CONFIRMED
-    await advance(client, admin, order_id, "confirmed")
-    r = await _patch_priority(client, admin, order_id, "normal")
-    assert r.status_code == 200
-    assert r.json()["priority"] == "normal"
-
-    # PREPARING — Faz 14 edit-lock burada adres değişimini engellerdi; öncelik SERBEST.
+    # PREPARING (hazırlanacak) — Faz 14 edit-lock burada adres değişimini
+    # engellerdi; öncelik SERBEST. (ADR-042: NEW -> preparing doğrudan.)
     await advance(client, admin, order_id, "preparing")
     r = await _patch_priority(client, admin, order_id, "urgent")
     assert r.status_code == 200
@@ -59,7 +54,7 @@ async def test_priority_change_blocked_when_delivered(client):
     order_id = order["id"]
 
     await advance(
-        client, admin, order_id, "confirmed", "preparing", "out_for_delivery", "delivered"
+        client, admin, order_id, "preparing", "out_for_delivery", "delivered"
     )
     r = await _patch_priority(client, admin, order_id, "urgent")
     assert r.status_code == 409, r.text

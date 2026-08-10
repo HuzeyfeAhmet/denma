@@ -71,14 +71,15 @@ async def test_operator_has_full_order_lifecycle_access(client):
     assert (await client.get("/orders", headers=operator_headers)).status_code == 200
     assert (await client.get(f"/orders/{order_id}", headers=operator_headers)).status_code == 200
 
-    # order.manage (durum gecisi)
-    status_response = await client.patch(
-        f"/orders/{order_id}/status", headers=operator_headers, json={"status": "confirmed"}
-    )
-    assert status_response.status_code == 200
-
-    # order.manage (duzenleme)
+    # order.manage (duzenleme) — ADR-042: yalniz NEW duzenlenebilir, bu yuzden
+    # durum gecisinden ONCE.
     patch_response = await client.patch(
         f"/orders/{order_id}", headers=operator_headers, json={"note": "Operator notu"}
     )
     assert patch_response.status_code == 200
+
+    # order.manage (durum gecisi)
+    status_response = await client.patch(
+        f"/orders/{order_id}/status", headers=operator_headers, json={"status": "preparing"}
+    )
+    assert status_response.status_code == 200

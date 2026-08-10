@@ -113,7 +113,7 @@ test("login yanlis kimlikle reddedilir, dogru kimlikle /orders'a gecer", async (
   await page.screenshot({ path: join(SCREENSHOT_DIR, "faz15-orders-board.png"), fullPage: true });
 });
 
-test("filtre + durum degisimi (NEW -> CONFIRMED) allowed_next_statuses'tan", async ({ page }) => {
+test("filtre + durum degisimi (NEW -> PREPARING) allowed_next_statuses'tan", async ({ page }) => {
   const s = await seed();
 
   await page.goto("/login");
@@ -133,15 +133,18 @@ test("filtre + durum degisimi (NEW -> CONFIRMED) allowed_next_statuses'tan", asy
   await page.getByTestId("order-card").first().click();
   await page.waitForURL(/\/orders\/[0-9a-f-]+$/);
 
-  // Butonlar backend'in allowed_next_statuses'undan gelir: NEW -> confirmed | cancelled
-  await expect(page.getByTestId("status-btn-confirmed")).toBeVisible();
-  await expect(page.getByTestId("status-btn-cancelled")).toBeVisible();
-
-  await page.getByTestId("status-btn-confirmed").click();
-
-  // CONFIRMED sonrasi butonlar guncellenir: preparing | cancelled
+  // ADR-042 esnek akis: NEW -> preparing | out_for_delivery | cancelled.
+  // "confirmed" kaldirildi; hazirlik opsiyonel, dogrudan "yolda" da secilebilir.
   await expect(page.getByTestId("status-btn-preparing")).toBeVisible();
+  await expect(page.getByTestId("status-btn-out_for_delivery")).toBeVisible();
+  await expect(page.getByTestId("status-btn-cancelled")).toBeVisible();
   await expect(page.getByTestId("status-btn-confirmed")).toHaveCount(0);
+
+  await page.getByTestId("status-btn-preparing").click();
+
+  // PREPARING (hazirlanacak) sonrasi: out_for_delivery | cancelled
+  await expect(page.getByTestId("status-btn-out_for_delivery")).toBeVisible();
+  await expect(page.getByTestId("status-btn-preparing")).toHaveCount(0);
 
   await page.screenshot({
     path: join(SCREENSHOT_DIR, "faz15-order-detail.png"),

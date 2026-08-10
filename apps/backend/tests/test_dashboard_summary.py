@@ -72,10 +72,10 @@ async def test_counts_and_revenue(client):
     await _create_order(client, headers, customer_id, product_id, quantity=1)  # NEW kalir (bekleyen)
 
     # o1 -> delivered
-    for s in ["confirmed", "preparing", "out_for_delivery", "delivered"]:
+    for s in ["preparing", "out_for_delivery", "delivered"]:
         await _advance(client, headers, o1["id"], s)
     # o2 -> out_for_delivery
-    for s in ["confirmed", "preparing", "out_for_delivery"]:
+    for s in ["preparing", "out_for_delivery"]:
         await _advance(client, headers, o2["id"], s)
     # o3 -> cancelled (NEW'den dogrudan iptal)
     await _advance(client, headers, o3["id"], "cancelled")

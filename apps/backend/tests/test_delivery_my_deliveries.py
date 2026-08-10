@@ -23,7 +23,7 @@ async def _assign_and_ship(client, admin_headers, order_id, deliverer_id):
     await client.patch(
         f"/orders/{order_id}/assign-deliverer", headers=admin_headers, json={"deliverer_id": deliverer_id}
     )
-    await advance(client, admin_headers, order_id, "confirmed", "preparing", "out_for_delivery")
+    await advance(client, admin_headers, order_id, "preparing", "out_for_delivery")
 
 
 async def test_my_deliveries_response_is_enriched(client):

@@ -18,7 +18,6 @@ type CustomerInfo = { name: string; phone: string };
 // Kolon başlığı renk-kodu (tailwind.config `status` renkleriyle ayni semantik).
 const STATUS_DOT: Record<OrderStatus, string> = {
   new: "#64748b",
-  confirmed: "#2563eb",
   preparing: "#d97706",
   out_for_delivery: "#7c3aed",
   delivered: "#16a34a",

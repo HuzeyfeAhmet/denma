@@ -47,7 +47,7 @@ async def test_summary_income_expense_sales_net(client):
             json={"customer_id": customer_id, "items": [{"product_id": product_id, "quantity": 2}]},
         )
     ).json()
-    for s in ["confirmed", "preparing", "out_for_delivery", "delivered"]:
+    for s in ["preparing", "out_for_delivery", "delivered"]:
         await client.patch(f"/orders/{order['id']}/status", headers=headers, json={"status": s})
 
     # Manuel gelir (satis DISI): 30.00

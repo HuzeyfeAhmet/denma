@@ -2,8 +2,7 @@ import type { OrderPriority, OrderStatus } from "@su-tup-bayii/shared-types";
 
 export const STATUS_LABELS: Record<OrderStatus, string> = {
   new: "Yeni",
-  confirmed: "Onaylandı",
-  preparing: "Hazırlanıyor",
+  preparing: "Hazırlanacak",
   out_for_delivery: "Yolda",
   delivered: "Teslim Edildi",
   cancelled: "İptal",
@@ -18,7 +17,6 @@ export const PRIORITY_LABELS: Record<OrderPriority, string> = {
 // varsayilan gizli, bir filtreyle acilir (Faz 15 Bolum 7).
 export const ACTIVE_STATUSES: OrderStatus[] = [
   "new",
-  "confirmed",
   "preparing",
   "out_for_delivery",
 ];
@@ -28,7 +26,6 @@ export const ALL_STATUSES: OrderStatus[] = [...ACTIVE_STATUSES, ...CLOSED_STATUS
 // Durum -> statik Tailwind sinif dizeleri (JIT'in toplayabilmesi icin sabit).
 export const STATUS_STYLES: Record<OrderStatus, string> = {
   new: "bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200",
-  confirmed: "bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-200",
   preparing: "bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200",
   out_for_delivery: "bg-violet-50 text-violet-700 ring-1 ring-inset ring-violet-200",
   delivered: "bg-green-50 text-green-700 ring-1 ring-inset ring-green-200",

@@ -443,3 +443,15 @@ Yeni bir mimari karar gerektiğinde buraya yeni bir ADR eklenir, numaralandırma
 **Decision (AÇIK KARAR):** Bu fazda transport **UDP 5060** (şifrelemesiz), dahili/test kapsamı için yeterli. **Üretimde SIP/TLS + SRTP** değerlendirilecek — özellikle trunk (ADR-040) gerçek PSTN'e bağlandığında ve çağrılar internet üzerinden taşındığında. Sertifika yönetimi ve sağlayıcının TLS desteği o noktada netleşecek.
 
 **Consequences:** Dev/test basit kalır. Üretim öncesi (Faz 29 Production Hazırlığı veya trunk devreye alımı, hangisi önce) TLS/SRTP kararı verilmeli; `pjsip.conf` transport bloğu additive olarak `transport-tls` ile genişletilebilir.
+
+## ADR-042: Sipariş Durum Akışı — Esnek/Opsiyonel Hazırlık ("confirmed" kaldırıldı)
+
+**Tarih:** 2026-08-10 · **Kaynak:** Kullanıcı talebi (bu değişiklik checkpoint kapsamı dışında, ayrı bir istek).
+
+**Context:** Faz 14'teki durum makinesi zorunlu, tek-adımlı bir zincir dayatıyordu: `new → confirmed → preparing → out_for_delivery → delivered`. Operatörün her siparişi önce "onayla", sonra "hazırlanıyor" yapması gerçek işletme akışı için gereksiz sürtünme yaratıyordu; çoğu sipariş doğrudan yola çıkıyor, hazırlık yalnız istisnai durumlarda anlamlı.
+
+**Decision:** `confirmed` (Onaylandı) durumu **tamamen kaldırıldı**. Yeni akış esnek: **`new → {preparing (ops.) | out_for_delivery} → delivered`**, her aşamada `cancelled`. Yani yeni bir sipariş doğrudan "Yolda"ya geçebilir; `preparing` (UI etiketi **"Hazırlanacak"**) yalnız gerektiğinde seçilir. `preparing`/`out_for_delivery`/`delivered`/`cancelled` semantiği korunur. `EDITABLE_STATUSES` artık yalnız `{new}` (confirmed gittiği için). `NEW → delivered` gibi teslimat adımını atlayan geçiş hâlâ 409.
+
+**Uygulama:** `core/order_state_machine.py` (ALLOWED_TRANSITIONS, EDITABLE_STATUSES, _STATUS_ORDER), `models/order.py::OrderStatus` (enum'dan CONFIRMED silindi), `dashboard_service` (_PENDING_STATUSES), frontend `shared-types`/`format.ts`/orders. Mevcut `confirmed` siparişler migration `a1b2c3d4e5f7` ile `new`e taşındı (`orders.status` String kolon, DB enum tipi yok → yalnız veri göçü). Frontend durum makinesini tekrar tanımlamaz; `allowed_next_statuses` backend'den gelir (DRY).
+
+**Consequences:** Daha az adım, daha hızlı operasyon. Kırılma yüzeyi: durum makinesi testleri + `confirmed`'i waypoint kullanan entegrasyon testleri güncellendi (backend suite + Playwright e2e yeşil). Geri alım: downgrade veri göçünü geri getirmez (hangi `new`'in eskiden `confirmed` olduğu bilinmez); şema değişmediğinden downgrade no-op.

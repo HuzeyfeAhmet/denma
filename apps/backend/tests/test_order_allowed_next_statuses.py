@@ -47,18 +47,20 @@ async def test_allowed_next_statuses_reflects_state_machine(client):
     order = await _create_order(client, headers, unique)
     order_id = order["id"]
 
-    # NEW -> confirmed | cancelled (deterministik sira: ileri once, iptal sonda)
-    assert order["allowed_next_statuses"] == ["confirmed", "cancelled"]
+    # ADR-042 esnek akis: NEW -> preparing | out_for_delivery | cancelled
+    # (deterministik sira: ileri once, iptal sonda). "confirmed" kaldirildi;
+    # yeni siparis dogrudan "yolda"ya gecebilir, "hazirlanacak" opsiyoneldir.
+    assert order["allowed_next_statuses"] == ["preparing", "out_for_delivery", "cancelled"]
 
     # Listede de mevcut olmali
     listed = (await client.get("/orders", headers=headers)).json()
-    assert listed[0]["allowed_next_statuses"] == ["confirmed", "cancelled"]
+    assert listed[0]["allowed_next_statuses"] == ["preparing", "out_for_delivery", "cancelled"]
 
-    # CONFIRMED sonrasi
-    confirmed = (
-        await client.patch(f"/orders/{order_id}/status", headers=headers, json={"status": "confirmed"})
+    # PREPARING (hazirlanacak) sonrasi
+    preparing = (
+        await client.patch(f"/orders/{order_id}/status", headers=headers, json={"status": "preparing"})
     ).json()
-    assert confirmed["allowed_next_statuses"] == ["preparing", "cancelled"]
+    assert preparing["allowed_next_statuses"] == ["out_for_delivery", "cancelled"]
 
 
 async def test_terminal_status_has_no_next_statuses(client):

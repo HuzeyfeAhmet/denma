@@ -59,7 +59,7 @@ async def test_orders_are_isolated_across_companies(client):
     assert get_b.status_code == 404
 
     # Durum degistiremez.
-    status_b = await client.patch(f"/orders/{order_id}/status", headers=headers_b, json={"status": "confirmed"})
+    status_b = await client.patch(f"/orders/{order_id}/status", headers=headers_b, json={"status": "preparing"})
     assert status_b.status_code == 404
 
     # Duzenleyemez.

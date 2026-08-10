@@ -28,7 +28,7 @@ async def test_deliverer_can_mark_own_out_for_delivery_as_delivered(client):
     await client.patch(
         f"/orders/{order['id']}/assign-deliverer", headers=admin_headers, json={"deliverer_id": d_id}
     )
-    await advance(client, admin_headers, order["id"], "confirmed", "preparing", "out_for_delivery")
+    await advance(client, admin_headers, order["id"], "preparing", "out_for_delivery")
 
     # Teslimatci teslim eder.
     response = await client.patch(
@@ -49,7 +49,7 @@ async def test_deliverer_delivery_triggers_finance_revenue(client):
     await client.patch(
         f"/orders/{order['id']}/assign-deliverer", headers=admin_headers, json={"deliverer_id": d_id}
     )
-    await advance(client, admin_headers, order["id"], "confirmed", "preparing", "out_for_delivery")
+    await advance(client, admin_headers, order["id"], "preparing", "out_for_delivery")
     await client.patch(f"/orders/{order['id']}/status", headers=d_headers, json={"status": "delivered"})
 
     # Admin finans kayitlarina bakar (teslimatci finans goremez, o yuzden admin).
